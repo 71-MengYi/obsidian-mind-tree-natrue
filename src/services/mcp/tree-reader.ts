@@ -80,6 +80,16 @@ export interface MindTreeReaderPorts {
   read(path: string): Promise<string>;
   /** Global defaults are read at call time so a settings change applies at once. */
   parseOptions(): Readonly<ParseMindTreeOptions>;
+  /**
+   * The "everything accepted" overlay for a tree with staged MCP changes.
+   * Tools must never see the red/green review view: their next call has to build
+   * on the same structure an accepting user would end up with.
+   */
+  stagedDocument?(
+    path: string,
+    baselineSource: string,
+    baseline: MindTreeDocument
+  ): Promise<MindTreeDocument | undefined>;
 }
 
 /** Enough parsed trees to answer a burst of tool calls without unbounded memory. */
@@ -249,8 +259,18 @@ export class MindTreeReader implements McpReadPort {
     const cached = this.cache.get(path);
     if (cached) return cached;
     const pending = this.ports.read(path)
-      .then((source) => {
-        const document = parseMindTreeFile(source, this.ports.parseOptions()).document;
+      .then(async (source) => {
+        const parsed = parseMindTreeFile(source, this.ports.parseOptions()).document;
+        // A staged candidate is the tree as if every change had been accepted.
+        // A review overlay failure must not hide the readable baseline.
+        let document = parsed;
+        if (this.ports.stagedDocument) {
+          try {
+            document = await this.ports.stagedDocument(path, source, parsed) ?? parsed;
+          } catch {
+            document = parsed;
+          }
+        }
         return { path, document, index: getDocumentTreeIndex(document) };
       })
       .catch(() => {

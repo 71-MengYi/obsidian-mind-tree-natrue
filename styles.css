@@ -3473,3 +3473,171 @@
 @media (max-width: 620px) {
   .mtn-minimap { right: 8px; bottom: 56px; }
 }
+
+/* ─── Staged MCP review: a git-like diff drawn on the canvas. Green is the
+   accepted-side change, red is the removed/old side, and a modified node shows
+   its red copy before its green copy (two subtrees for an intermediate node). */
+.mtn-node.is-review {
+  transition: box-shadow 120ms ease, opacity 120ms ease;
+}
+
+.mtn-node.is-review-side-new.is-review-added,
+.mtn-node.is-review-side-new.is-review-modified {
+  --mtn-node-bg: color-mix(in srgb, var(--color-green) 20%, var(--mtn-node-surface));
+  box-shadow: 0 0 0 2px var(--color-green), 0 0 18px 3px color-mix(in srgb, var(--color-green) 55%, transparent);
+}
+
+.mtn-node.is-review-side-old.is-review-removed,
+.mtn-node.is-review-side-old.is-review-modified {
+  --mtn-node-bg: color-mix(in srgb, var(--color-red) 18%, var(--mtn-node-surface));
+  box-shadow: 0 0 0 2px var(--color-red), 0 0 18px 3px color-mix(in srgb, var(--color-red) 50%, transparent);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+/* Unchanged descendants of an old version stay visible as context, not as
+   separate review items; muting them keeps the changed nodes legible. */
+.mtn-node.is-review-context {
+  --mtn-node-bg: color-mix(in srgb, var(--color-red) 8%, var(--mtn-node-surface));
+  box-shadow: none;
+  opacity: 0.6;
+}
+
+.mtn-node.is-review-accepted {
+  opacity: 0.58;
+}
+
+.mtn-node.is-review-focus {
+  outline: 2px dashed var(--interactive-accent);
+  outline-offset: 4px;
+}
+
+/* The two round decision buttons appear only while hovering a pending node. */
+.mtn-node > .mtn-review-actions {
+  position: absolute;
+  z-index: 3;
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.mtn-node:is(:hover, .is-review-focus) > .mtn-review-actions {
+  display: flex;
+}
+
+.mtn-review-action {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  cursor: pointer;
+}
+
+.mtn-review-action svg { width: 13px; height: 13px; }
+.mtn-review-action.is-accept { color: var(--text-success, var(--color-green)); }
+.mtn-review-action.is-reject { color: var(--text-error, var(--color-red)); }
+.mtn-review-action:hover { filter: brightness(1.12); }
+
+/* Bottom-centre accept/reject pair plus the bottom-right processed/total cursor. */
+.mtn-review-bar {
+  position: absolute;
+  z-index: 47;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--background-primary) 94%, transparent);
+  box-shadow: var(--shadow-l);
+  backdrop-filter: blur(10px);
+}
+
+.mtn-review-bar[hidden],
+.mtn-review-progress[hidden] { display: none !important; }
+
+.mtn-review-action-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mtn-review-action-button.is-accept {
+  color: var(--text-success, var(--color-green));
+  border-color: var(--color-green);
+  background: color-mix(in srgb, var(--color-green) 14%, transparent);
+}
+
+.mtn-review-action-button.is-reject {
+  color: var(--text-error, var(--color-red));
+  border-color: var(--color-red);
+  background: color-mix(in srgb, var(--color-red) 13%, transparent);
+}
+
+.mtn-review-action-button:disabled { opacity: 0.45; }
+.mtn-review-button-icon { display: inline-flex; }
+.mtn-review-button-icon svg { width: 15px; height: 15px; }
+
+.mtn-review-progress {
+  position: absolute;
+  z-index: 47;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--background-primary) 94%, transparent);
+  box-shadow: var(--shadow-s);
+  backdrop-filter: blur(10px);
+}
+
+.mtn-review-step {
+  box-sizing: border-box;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  margin: 0;
+  padding: 6px;
+}
+
+.mtn-review-count {
+  min-width: 44px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-dark .mtn-review-action-button.is-accept { color: var(--color-green); }
+.theme-dark .mtn-review-action-button.is-reject { color: var(--color-red); }
+
+@media (max-width: 720px) {
+  .mtn-review-bar { bottom: 56px; }
+  .mtn-review-button-label { display: none; }
+  .mtn-review-action-button { padding: 6px 10px; }
+}

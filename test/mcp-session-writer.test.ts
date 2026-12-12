@@ -3,16 +3,13 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 
 // Only the host boundary is stubbed: the writer runs the real sessions, the real
-// compare-and-set logic, the real conflict assessment and the real domain
-// commands, because those are exactly the parts that must not be re-implemented.
+// conflict assessment, the real domain commands and the real pending-review
+// store, because those are exactly the parts that must not be re-implemented.
 //
 // `module.register` (Node >= 20.6) is used instead of `module.registerHooks`
 // (Node >= 22.15) because AGENTS.md and the release workflow pin this project at
-// Node >= 20: a test that only runs on a newer runtime is not runnable on a
-// supported one. The hook is scoped to the i18n facade itself - the only
-// `obsidian` importer in this module graph - and the stub source carries a
-// file-specific marker so this file's module URL is unique: with
-// `--test-isolation=none` the ESM cache is process-wide and keyed by URL.
+// Node >= 20. A file-specific data URL keeps the ESM cache entry unique under
+// `--test-isolation=none`.
 const OBSIDIAN_STUB = "data:text/javascript," + encodeURIComponent(
   '// obsidian stub for mcp-session-writer.test.ts\nexport const getLanguage = () => "en";\n'
 );
@@ -29,16 +26,31 @@ const { McpToolError } = await import("../src/services/mcp/tool-error");
 const { MindTreeSessionRegistry } = await import("../src/services/mind-tree-session-registry");
 const { createEmptyDocument, addNode } = await import("../src/domain/tree");
 const { parseMindTreeFile, serializeMindTreeFile } = await import("../src/format/document");
+const { PendingReviewStore } = await import("../src/services/pending-review-store");
 const { t } = await import("../src/i18n");
+import type { MindTreeDocument } from "../src/types";
 
 const PATH = "Folder/Tree.mtn.md";
 
-function buildTree() {
+function buildTree(): { document: MindTreeDocument; source: string; rootId: string; first: string; second: string; third: string } {
   const document = createEmptyDocument("Tree");
   const first = addNode(document, document.rootId, "First").id;
   const second = addNode(document, document.rootId, "Second").id;
   const third = addNode(document, first, "Third").id;
-  return { source: serializeMindTreeFile(document), rootId: document.rootId, first, second, third };
+  return { document, source: serializeMindTreeFile(document), rootId: document.rootId, first, second, third };
+}
+
+class MemoryIO {
+  readonly files = new Map<string, string>();
+  async exists(path: string): Promise<boolean> { return this.files.has(path); }
+  async mkdir(): Promise<void> { /* directories are implicit */ }
+  async read(path: string): Promise<string> {
+    const value = this.files.get(path);
+    if (value === undefined) throw new Error(`missing: ${path}`);
+    return value;
+  }
+  async write(path: string, data: string): Promise<void> { this.files.set(path, data); }
+  async remove(path: string): Promise<void> { this.files.delete(path); }
 }
 
 interface Participant {
@@ -52,18 +64,15 @@ function fixture(initial = buildTree()) {
   const writes: string[] = [];
   const notified: string[] = [];
   const createdTrees: Array<Record<string, unknown>> = [];
-  let tamper: ((source: string) => string) | undefined;
-  let tampering = false;
   const registry = new MindTreeSessionRegistry();
+  const reviewIO = new MemoryIO();
+  const review = new PendingReviewStore(reviewIO, () => ({}), { error: () => undefined, warn: () => undefined });
   const writer = new MindTreeSessionWriter({
     sessions: registry,
     fileExists: (path) => files.has(path),
     read: async (path) => {
       const source = files.get(path);
       if (source === undefined) throw new Error(`missing file: ${path}`);
-      // Tampering models a second writer landing between our write and our
-      // read-back, so it must not affect the read that precedes the write.
-      if (tampering && writes.length > 0 && tamper) return tamper(source);
       return source;
     },
     process: async (path, transform) => {
@@ -87,30 +96,25 @@ function fixture(initial = buildTree()) {
     creation: {
       create: async (input) => {
         createdTrees.push({ ...input });
-        tampering = false;
         return { path: "New/Tree.mtn.md", documentId: "new-id", rootId: "root", childIds: ["child-1"] };
       }
     },
-    notifyExternalChange: (path) => { notified.push(path); }
+    notifyExternalChange: (path) => { notified.push(path); },
+    review
   });
   const documentAt = (path = PATH) => parseMindTreeFile(files.get(path) ?? "").document;
-  const titles = (path = PATH) => {
-    const document = documentAt(path);
-    return Object.values(document.nodes).map((node) => node.title).sort();
+  const candidateAt = async (path = PATH) => {
+    const baseline = documentAt(path);
+    const snapshot = await review.inspect(path, files.get(path) ?? "", baseline);
+    return snapshot?.candidate ?? baseline;
   };
+  const titles = (document: MindTreeDocument) => Object.values(document.nodes).map((node) => node.title).sort();
   return {
-    writer, registry, files, processCalls, writes, notified, createdTrees, documentAt, titles, initial,
-    startTamper: (fn: (source: string) => string) => { tamper = fn; tampering = true; },
-    stopTamper: () => { tamper = undefined; tampering = false; }
+    writer, registry, files, processCalls, writes, notified, createdTrees, documentAt, candidateAt, titles,
+    review, initial
   };
 }
 
-/**
- * One open view for the path. A headless write drops a session nobody else uses,
- * so every conflict-shaped scenario needs the view that keeps the session (and
- * therefore its baseline and history) alive across calls — which is exactly the
- * situation the safety rules exist for.
- */
 function openView(fixtureState: ReturnType<typeof fixture>, participant?: Participant) {
   const session = fixtureState.registry.acquire(PATH);
   const reasons: string[] = [];
@@ -130,44 +134,48 @@ async function expectError(run: () => Promise<unknown>, code: string, message: s
   });
 }
 
-test("adding a node writes it, returns its id, and leaves the tree parseable", async () => {
+test("adding a node stages it, returns its id, and leaves the file untouched", async () => {
   const fixtureState = fixture();
   const outcome = await fixtureState.writer.addNode(PATH, fixtureState.initial.rootId, "Added");
 
-  assert.deepEqual(fixtureState.writes, [PATH]);
-  assert.equal(fixtureState.documentAt().nodes[outcome.nodeId]!.title, "Added");
-  assert.deepEqual(fixtureState.titles(), ["Added", "First", "Second", "Third", "Tree"]);
+  assert.deepEqual(fixtureState.writes, []);
+  assert.equal(fixtureState.files.get(PATH), fixtureState.initial.source);
+  assert.equal(fixtureState.documentAt().nodes[outcome.nodeId], undefined);
+  const candidate = await fixtureState.candidateAt();
+  assert.equal(candidate.nodes[outcome.nodeId]!.title, "Added");
+  assert.deepEqual(fixtureState.titles(candidate), ["Added", "First", "Second", "Third", "Tree"]);
   assert.equal(outcome.path, PATH);
 });
 
-test("an open view shares the session, the history and the refresh", async () => {
+test("staged changes accumulate and tool reads see the all-accepted tree", async () => {
   const fixtureState = fixture();
-  const session = fixtureState.registry.acquire(PATH);
-  const reasons: string[] = [];
-  const participant: Participant = {
-    onSessionChange: (snapshot) => { reasons.push(snapshot.reason); },
-    commitActiveDraft: () => "committed"
-  };
-  session.attach("view-1", participant);
-
-  const outcome = await fixtureState.writer.addNode(PATH, fixtureState.initial.rootId, "Shared");
-
-  // The canvas is told to repaint from the same document that reached the disk.
-  assert.ok(reasons.includes("document"), `expected a document refresh, got ${reasons.join(",")}`);
-  assert.ok(reasons.includes("source"));
-  assert.equal(session.document!.nodes[outcome.nodeId]!.title, "Shared");
-  // An ordinary command: the user can undo it in the canvas.
-  assert.equal(session.history.canUndo, true);
-  assert.equal(session.history.dirty, false);
-  assert.equal(session.source, fixtureState.files.get(PATH));
+  const first = await fixtureState.writer.addNode(PATH, fixtureState.initial.rootId, "One");
+  const second = await fixtureState.writer.addNode(PATH, first.nodeId, "Two");
+  assert.deepEqual(fixtureState.writes, []);
+  const candidate = await fixtureState.candidateAt();
+  assert.equal(candidate.nodes[first.nodeId]!.childIds.includes(second.nodeId), true);
+  assert.equal(Object.values(candidate.nodes).filter((node) => node.title === "Two").length, 1);
 });
 
-test("a locked session is refused and the file is left byte-for-byte untouched", async () => {
+test("staging does not publish to the live session; the view keeps showing the baseline", async () => {
+  const fixtureState = fixture();
+  const { session, reasons } = openView(fixtureState);
+  const outcome = await fixtureState.writer.addNode(PATH, fixtureState.initial.rootId, "Staged");
+
+  assert.deepEqual(reasons.filter((reason) => reason !== "status"), []);
+  assert.equal(session.history.dirty, false);
+  assert.equal(session.history.canUndo, false);
+  assert.equal(session.document!.nodes[outcome.nodeId], undefined);
+  assert.equal(session.source, fixtureState.initial.source);
+  assert.equal(session.document!.nodes[fixtureState.initial.first]!.title, "First");
+});
+
+test("a locked session is refused and no staged record is written", async () => {
   const fixtureState = fixture();
   const { session } = openView(fixtureState);
   await fixtureState.writer.addNode(PATH, fixtureState.initial.rootId, "Warm up");
   const before = fixtureState.files.get(PATH)!;
-  const writesBefore = fixtureState.writes.length;
+  const processBefore = fixtureState.processCalls.length;
 
   session.restoring = true;
   await expectError(
@@ -177,46 +185,38 @@ test("a locked session is refused and the file is left byte-for-byte untouched",
   );
   session.restoring = false;
 
-  session.restoreError = "unresolved version";
-  await expectError(
-    () => fixtureState.writer.renameNode(PATH, fixtureState.initial.first, "Forbidden"),
-    "conflict-locked",
-    t("mcp.error.conflictLocked")
-  );
-  session.restoreError = undefined;
-
-  // Not "the promise rejected": nothing was read for writing, nothing was
-  // processed, nothing was written, and the bytes are identical.
   assert.equal(fixtureState.files.get(PATH), before);
-  assert.equal(fixtureState.writes.length, writesBefore);
-  assert.equal(fixtureState.processCalls.length, 1);
+  // The lock is checked before the tool ever reads the file for staging.
+  assert.equal(fixtureState.processCalls.length, processBefore);
   assert.deepEqual(fixtureState.notified, []);
 });
 
-test("a view holding a rejected draft blocks the tool write entirely", async () => {
+test("a live draft or unsaved local work blocks staging", async () => {
   const fixtureState = fixture();
-  const { session } = openView(fixtureState, {
-    onSessionChange: () => undefined,
-    commitActiveDraft: () => "rejected"
-  });
-  await fixtureState.writer.addNode(PATH, fixtureState.initial.rootId, "Warm up");
-  const before = fixtureState.files.get(PATH)!;
+  const { session } = openView(fixtureState);
   session.claimEditor("view-1");
+  session.updateTitleDraft("view-1", fixtureState.initial.first, "First", "Draft");
 
   await expectError(
     () => fixtureState.writer.addNode(PATH, fixtureState.initial.rootId, "Forbidden"),
-    "conflict-locked",
-    t("mcp.error.conflictLocked")
+    "save-conflict",
+    t("mcp.error.unsavedChanges")
   );
-  assert.equal(fixtureState.files.get(PATH), before);
-  assert.equal(fixtureState.processCalls.length, 1);
+
+  session.releaseEditor("view-1");
+  session.history.markChanged();
+  await expectError(
+    () => fixtureState.writer.renameNode(PATH, fixtureState.initial.first, "Forbidden"),
+    "save-conflict",
+    t("mcp.error.unsavedChanges")
+  );
+  assert.equal(fixtureState.files.get(PATH), fixtureState.initial.source);
 });
 
-test("an external edit is refused and never overwritten", async () => {
+test("an external edit is refused and never staged over the newer tree", async () => {
   const fixtureState = fixture();
   const { session } = openView(fixtureState);
   await fixtureState.writer.addNode(PATH, fixtureState.initial.rootId, "Mine");
-  const mine = fixtureState.files.get(PATH)!;
 
   // Another editor rewrites the file behind the session's back.
   const external = buildTree().source;
@@ -229,46 +229,21 @@ test("an external edit is refused and never overwritten", async () => {
   );
 
   assert.equal(fixtureState.files.get(PATH), external);
-  assert.notEqual(fixtureState.files.get(PATH), mine);
-  assert.deepEqual(fixtureState.writes, [PATH]);
+  assert.deepEqual(fixtureState.writes, []);
   assert.deepEqual(fixtureState.notified, [PATH]);
-  // The session document is not published as if the write had happened.
   assert.equal(session.document!.nodes[fixtureState.initial.first]!.title, "First");
 });
 
-test("a write that cannot be verified afterwards is reported and not published", async () => {
-  const fixtureState = fixture();
-  const { session, reasons } = openView(fixtureState);
-  await fixtureState.writer.addNode(PATH, fixtureState.initial.rootId, "Warm up");
-  const writesBefore = fixtureState.writes.length;
-  // The read-back after the write sees someone else's content.
-  fixtureState.startTamper(() => buildTree().source);
-
-  await expectError(
-    () => fixtureState.writer.addNode(PATH, fixtureState.initial.rootId, "Doomed"),
-    "file-changed",
-    t("mcp.error.fileChanged")
-  );
-
-  assert.equal(fixtureState.writes.length, writesBefore + 1);
-  assert.deepEqual(fixtureState.notified, [PATH]);
-  assert.equal(session.history.dirty, false);
-  // The session still describes the last *verified* write, not the doomed one.
-  const titles = Object.values(session.document!.nodes).map((node) => node.title);
-  assert.ok(titles.includes("Warm up"));
-  assert.ok(!titles.includes("Doomed"));
-  assert.ok(reasons.includes("document"));
-});
-
-test("renaming trims the title and deleting promotes the children", async () => {
+test("renaming trims the title and deleting promotes the children in the candidate", async () => {
   const fixtureState = fixture();
   await fixtureState.writer.renameNode(PATH, fixtureState.initial.first, "  Renamed  ");
-  assert.equal(fixtureState.documentAt().nodes[fixtureState.initial.first]!.title, "Renamed");
+  const renamed = await fixtureState.candidateAt();
+  assert.equal(renamed.nodes[fixtureState.initial.first]!.title, "Renamed");
 
   const deleted = await fixtureState.writer.deleteNode(PATH, fixtureState.initial.first);
   assert.equal(deleted.removedId, fixtureState.initial.first);
   assert.deepEqual(deleted.promotedChildIds, [fixtureState.initial.third]);
-  const document = fixtureState.documentAt();
+  const document = await fixtureState.candidateAt();
   assert.equal(document.nodes[fixtureState.initial.first], undefined);
   assert.equal(document.nodes[fixtureState.initial.third]!.title, "Third");
   assert.equal(document.nodes[document.rootId]!.childIds.includes(fixtureState.initial.third), true);
@@ -277,12 +252,12 @@ test("renaming trims the title and deleting promotes the children", async () => 
 test("moving a node changes its parent without touching the other branches", async () => {
   const fixtureState = fixture();
   await fixtureState.writer.moveNode(PATH, fixtureState.initial.third, fixtureState.initial.second);
-  const document = fixtureState.documentAt();
+  const document = await fixtureState.candidateAt();
   assert.deepEqual(document.nodes[fixtureState.initial.second]!.childIds, [fixtureState.initial.third]);
   assert.deepEqual(document.nodes[fixtureState.initial.first]!.childIds, []);
 });
 
-test("missing nodes and blank titles never reach the file", async () => {
+test("missing nodes and blank titles never reach the staged record", async () => {
   const fixtureState = fixture();
   await expectError(
     () => fixtureState.writer.renameNode(PATH, "nope", "X"),
@@ -304,16 +279,15 @@ test("missing nodes and blank titles never reach the file", async () => {
     "invalid-operation",
     "The root node cannot be deleted."
   );
-  // Every refusal happened inside the compare-and-set callback, which is why the
-  // disk was read but never rewritten: the tree keeps exactly its old bytes.
   assert.deepEqual(fixtureState.writes, []);
+  assert.equal(await fixtureState.review.hasPending(PATH), false);
   assert.equal(fixtureState.files.get(PATH), fixtureState.initial.source);
 });
 
 test("a linked file keeps its own name: no sync is started by a tool", async () => {
   const fixtureState = fixture();
   const outcome = await fixtureState.writer.linkFile(PATH, fixtureState.initial.second, "Notes/Report.pdf");
-  const node = fixtureState.documentAt().nodes[fixtureState.initial.second]!;
+  const node = (await fixtureState.candidateAt()).nodes[fixtureState.initial.second]!;
   assert.deepEqual(node.resource, {
     type: "file", resourceId: "rid-Notes/Report.pdf", pathHint: "Notes/Report.pdf", fileKind: "attachment"
   });
@@ -331,7 +305,7 @@ test("an association is refused on a node that already carries one", async () =>
     t("notice.associationTargetChanged")
   );
   const unlinked = await fixtureState.writer.unlinkFile(PATH, fixtureState.initial.second);
-  const node = fixtureState.documentAt().nodes[unlinked.nodeId]!;
+  const node = (await fixtureState.candidateAt()).nodes[unlinked.nodeId]!;
   assert.equal(node.resource, undefined);
   assert.equal(node.titleSync, undefined);
 });
@@ -339,8 +313,9 @@ test("an association is refused on a node that already carries one", async () =>
 test("node links are one-way and reject self or second links", async () => {
   const fixtureState = fixture();
   await fixtureState.writer.linkNode(PATH, fixtureState.initial.second, fixtureState.initial.third);
-  assert.equal(fixtureState.documentAt().nodes[fixtureState.initial.second]!.nodeLink, fixtureState.initial.third);
-  assert.equal(fixtureState.documentAt().nodes[fixtureState.initial.third]!.nodeLink, undefined);
+  const linked = await fixtureState.candidateAt();
+  assert.equal(linked.nodes[fixtureState.initial.second]!.nodeLink, fixtureState.initial.third);
+  assert.equal(linked.nodes[fixtureState.initial.third]!.nodeLink, undefined);
 
   await expectError(
     () => fixtureState.writer.linkNode(PATH, fixtureState.initial.second, fixtureState.initial.first),
@@ -354,10 +329,10 @@ test("node links are one-way and reject self or second links", async () => {
   );
 
   await fixtureState.writer.unlinkNode(PATH, fixtureState.initial.second);
-  assert.equal(fixtureState.documentAt().nodes[fixtureState.initial.second]!.nodeLink, undefined);
+  assert.equal((await fixtureState.candidateAt()).nodes[fixtureState.initial.second]!.nodeLink, undefined);
 });
 
-test("create_tree never steals focus and forwards only what the caller asked for", async () => {
+test("create_tree is not reviewable: a new file is written through the creation path", async () => {
   const fixtureState = fixture();
   const created = await fixtureState.writer.createTree({ title: "New", folder: "New", children: ["One"] });
   assert.deepEqual(fixtureState.createdTrees, [
@@ -369,7 +344,5 @@ test("create_tree never steals focus and forwards only what the caller asked for
 test("create_tree invents no folder or children and always asks for no focus", async () => {
   const fixtureState = fixture();
   await fixtureState.writer.createTree({ title: "Solo" });
-  // The writer has no permission port any more: the boundary is that `create_tree`
-  // is only served by the write server, which `test/mcp-tools.test.ts` pins.
   assert.deepEqual(fixtureState.createdTrees, [{ title: "Solo", focus: false }]);
 });

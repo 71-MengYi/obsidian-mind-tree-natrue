@@ -208,6 +208,13 @@
 - **落点**：`docs/architecture/technical-design.md` §9.1；`docs/architecture/resource-index.md` §8；`src/services/mcp/tool-schemas.ts`、`src/services/mcp/mcp-core.ts`、`src/services/mcp/session-writer.ts`。
 - **约束**：新增工具要给出 schema 与错误码，但不要指望客户端逐工具审批；错误文案归属「谁抛谁本地化」。
 
+### D50 MCP 改动先暂存，视图按 git diff 审批，工具读始终看到“全部接受”的树
+
+- **决定**：除 `create_tree` 外的 MCP 写工具不再改 `.mtn.md`，只延伸 `.mind-tree-nature-data/pending/<路径哈希>.json` 里的候选文档；打开树后画布进入审批模式：新增绿、删除红、修改按红旧版 + 绿新版成对展示（中间节点会出现两棵子树），悬浮勾/叉决定单节点，右键决定整棵子树，底部“全部接受/全部拒绝”，右下角 `x/n` 箭头在未处理项间循环。全部处理完后候选作为**一次可撤销的整树替换**经正常保存管线只写盘一次；无实际差异时直接丢弃暂存。MCP 读取与后续写入始终看到候选（等价于全部接受），看不到红色旧版与审批状态。
+- **为什么**：用户要求 AI 的修改先经过人工审批再进入笔记；如果工具读也看到 diff 视图，后续工具调用会把旧版/幽灵节点当成真实结构，等于让审批状态污染模型上下文。落盘放磁盘而不是内存，是为了在用户尚未打开树、或中途关闭 Obsidian 时暂存仍可恢复；基线哈希则保证文件被外部改过后不会把旧候选套到新树上。
+- **落点**：`src/domain/review.ts`（差异/复合树/拒绝回滚纯函数）、`src/services/pending-review-store.ts`（暂存、哈希、失效、订阅）、`src/services/mcp/session-writer.ts`（只暂存）、`src/services/mcp/tree-reader.ts`（读叠加）、`src/ui/mind-tree-view.ts`、`src/ui/renderers/node-renderer.ts`、`src/ui/components/review-bar.ts`、`src/ui/menus/review-menu.ts`、`styles.css`；`docs/interface/interactions.md` §6.11、`docs/interface/settings-pages.md` §16.3、`docs/quality/acceptance.md` §17.1。
+- **约束**：新增写工具必须走 `MindTreeSessionWriter.apply`（暂存），不得自己 `Vault.process` 写 `.mtn.md`；读工具必须经 `MindTreeReader` 的叠加，不得把复合树当文档。暂存记录不是第二数据源：用正常 `.mtn.md` 序列化器写入、加载时重新走 `parseMindTreeFile`，基线哈希不一致或解析失败时整条丢弃并提示。审批完成前禁止保存与普通编辑；完成后只写一次；拒绝新增要保留被吸收的基线节点（回到原父节点），拒绝删除要恢复基线子树，拒绝修改要回滚节点字段但保留无关新增。`create_tree` 仍即时创建，不进入审批（新树没有旧版本可对比）。视图有未保存本地编辑或磁盘基线已变时，工具暂存必须拒绝，不能把审批基线建立在用户看不到的树上。
+
 ## 六、模型提供商
 
 ### D29 AI 设置只是配置层，没有聊天/推理消费方

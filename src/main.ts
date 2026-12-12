@@ -15,6 +15,7 @@ import { isMarkdownPath } from "./format/resource-id";
 import { MindTreeCreationService } from "./services/tree-creation";
 import { TaskNotesService, pluginRegistryOf } from "./services/tasknotes";
 import { PendingConflictStore } from "./services/pending-conflict-store";
+import { PendingReviewStore } from "./services/pending-review-store";
 import { PendingConflictMaintenance } from "./services/pending-conflict-maintenance";
 import { TreeSnapshotStore } from "./services/snapshot-store";
 import { VersionConflictCoordinator } from "./services/version-conflict-coordinator";
@@ -81,6 +82,11 @@ export default class MindTreeNaturePlugin extends Plugin {
   pendingConflicts!: PendingConflictStore;
   /** Local, vault-root version history; best-effort and never part of a save. */
   snapshots!: TreeSnapshotStore;
+  /**
+   * Staged MCP changes awaiting review. Kept outside the tree file so a tool
+   * proposal only becomes note content after the user accepts it.
+   */
+  pendingReviews!: PendingReviewStore;
   private openCoordinator!: MindTreeOpenCoordinator<WorkspaceLeaf>;
   private pendingActivationTimer?: number;
   private resourceCache!: LocalResourceCache;
@@ -175,6 +181,20 @@ export default class MindTreeNaturePlugin extends Plugin {
     // Version history stays outside the tree file and plugin data: the dotted
     // vault-root directory is meant to be excluded from sync by the user.
     this.snapshots = new TreeSnapshotStore(this.app.vault.adapter);
+    this.pendingReviews = new PendingReviewStore(
+      this.app.vault.adapter,
+      () => this.documentParseOptions(),
+      {
+        error: (message, detail) => console.error(`Mind Tree Nature: ${message}`, detail),
+        warn: (message) => console.warn(`Mind Tree Nature: ${message}`)
+      }
+    );
+    this.register(this.pendingReviews.subscribe((path, event) => {
+      // A staged change alters what tool reads must return; the open view
+      // refreshes itself through the same subscription.
+      this.mcpReader?.invalidate(path);
+      if (event === "invalidated") new Notice(t("review.stale"));
+    }));
     this.resources = new ResourceIndexService(this.app, this.resourceCache.load(), () => {
       this.scheduleResourceCacheSave();
     }, () => this.settings.nonMarkdownIdSeparator, (file, documentId, expectedDocumentId) =>
@@ -218,6 +238,9 @@ export default class MindTreeNaturePlugin extends Plugin {
       if (file instanceof TFile) {
         this.references.notifyRemoved(file.path);
         forgetParsedTree(file);
+        // A deleted tree has no review to return to; drop its staging record
+        // instead of leaving an orphan file under the data directory.
+        if (isMindTreePath(file.path)) void this.pendingReviews.clear(file.path);
       } else {
         this.references.notifyChanged();
         this.mcpReader?.invalidateAll();
@@ -1104,7 +1127,10 @@ export default class MindTreeNaturePlugin extends Plugin {
     this.mcpReader = new MindTreeReader({
       filePaths: () => this.app.vault.getFiles().map((file) => file.path),
       read: (path) => this.readVaultText(path),
-      parseOptions: () => this.documentParseOptions()
+      parseOptions: () => this.documentParseOptions(),
+      // Tool reads always see the tree as if every staged change were accepted.
+      stagedDocument: async (path, source, baseline) =>
+        (await this.pendingReviews.inspect(path, source, baseline))?.candidate
     });
     const locator = new MindTreePathLocator({
       // The index knows which tree a document id belongs to; the vault sweep in
@@ -1127,7 +1153,8 @@ export default class MindTreeNaturePlugin extends Plugin {
       parseOptions: () => this.documentParseOptions(),
       fileReference: (filePath) => this.resolveFileReference(filePath),
       creation: this.treeCreation,
-      notifyExternalChange: (path) => this.refreshOpenMindTreeViews(path)
+      notifyExternalChange: (path) => this.refreshOpenMindTreeViews(path),
+      review: this.pendingReviews
     });
     const host = new ObsidianToolHost({
       reader: this.mcpReader,

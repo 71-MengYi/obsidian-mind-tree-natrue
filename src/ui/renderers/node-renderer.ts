@@ -26,6 +26,7 @@ import { readableTextColor } from "../../render/color";
 import { branchColorCss } from "../../render/presentation";
 import type { NodeTextMeasurer } from "../../render/text-measurer";
 import type { ImageNodePresentation, ImageNodeVisual } from "../../render/image-nodes";
+import type { ReviewNodeVisual } from "../../domain/review";
 import { createNodeVisualState, type NodeVisualState } from "./node-render-model";
 
 export interface NodeRenderState {
@@ -64,6 +65,14 @@ export interface NodeRenderState {
    * failure instead of the resource icon.
    */
   readonly invalidResourceNodeIds?: ReadonlySet<NodeId>;
+  /**
+   * Staged MCP review overlay. Only the view that owns a pending review passes
+   * it; read-only previews and ordinary trees never render red/green ghosts.
+   */
+  readonly review?: {
+    readonly visualByNodeId: ReadonlyMap<NodeId, ReviewNodeVisual>;
+    readonly focusNodeId?: NodeId;
+  };
 }
 
 export interface NodeRenderActions {
@@ -83,6 +92,11 @@ export interface NodeRenderActions {
   readonly openBacklink?: (target: BacklinkTarget) => void;
   readonly beginImageResize: (event: PointerEvent, nodeId: NodeId, image: ImageNodeVisual) => void;
   readonly editorReady?: (editor: HTMLTextAreaElement) => void;
+  /** Decide exactly this staged change (the hover check/cross buttons). */
+  readonly acceptReview?: (realId: NodeId) => void;
+  readonly rejectReview?: (realId: NodeId) => void;
+  /** Right-click a staged node: accept or reject its whole subtree. */
+  readonly showReviewMenu?: (event: MouseEvent, realId: NodeId) => void;
 }
 
 /** Creates title, editor, badges, resource controls and fold controls for nodes. */
@@ -118,6 +132,7 @@ export class NodeRenderer {
   private renderNode(position: PositionedNode, state: NodeRenderState, actions: NodeRenderActions): void {
     const node = state.document.nodes[position.id];
     if (!node) return;
+    const reviewVisual = state.review?.visualByNodeId.get(node.id);
     const element = this.element.createDiv(`mtn-node ${getNodeSizeClass(position.depth)}`);
     element.dataset.nodeId = node.id;
     element.style.left = `${position.x}px`;
@@ -142,6 +157,16 @@ export class NodeRenderer {
     element.toggleClass("is-title-sync-off", visual.titleSyncDisabled);
     element.toggleClass("has-markers", visual.markerDisplayWidth > 0);
     element.toggleClass("has-image", Boolean(image));
+    if (reviewVisual) {
+      element.addClass("is-review");
+      element.addClass(`is-review-${reviewVisual.kind}`);
+      element.addClass(`is-review-side-${reviewVisual.side}`);
+      element.toggleClass("is-review-ghost", reviewVisual.side === "old");
+      element.toggleClass("is-review-pending", reviewVisual.state === "pending");
+      element.toggleClass("is-review-accepted", reviewVisual.state === "accepted");
+      element.toggleClass("is-review-context", reviewVisual.state === "context");
+      element.toggleClass("is-review-focus", reviewVisual.realId === state.review?.focusNodeId);
+    }
     // The first grid track is the title-only box. It stays fixed while marker
     // and file-control tracks extend the complete node toward screen-right.
     element.style.setProperty(
@@ -168,7 +193,9 @@ export class NodeRenderer {
     this.renderResourceControls(element, node, visual, actions);
     this.renderFoldControl(element, node, state.foldDirections.get(node.id) ?? "right", actions);
     // Previews only draw the tree; they have no vault port to open a note with.
-    if (!state.readOnly) this.renderBacklinks(element, node.id, state.backlinks, actions);
+    // Staged review nodes are a separate mode: their old copies must not offer
+    // ordinary actions, and their controls are handled below.
+    if (!state.readOnly && !reviewVisual) this.renderBacklinks(element, node.id, state.backlinks, actions);
 
     if (state.readOnly) {
       // Keep the original geometry/appearance, but previews cannot follow a node
@@ -189,6 +216,28 @@ export class NodeRenderer {
       return;
     }
 
+    if (reviewVisual) {
+      // Folding, links and resource opening are ordinary actions; a staged node
+      // is not live tree content yet, so every one of them is inert here.
+      for (const control of element.querySelectorAll<HTMLButtonElement>(
+        ".mtn-fold-button, .mtn-link-mark, .mtn-resource-open"
+      )) {
+        control.disabled = true;
+        control.tabIndex = -1;
+      }
+      if (reviewVisual.state === "pending" && actions.acceptReview && actions.rejectReview) {
+        this.renderReviewActions(element, reviewVisual.realId, actions);
+      }
+      if (actions.showReviewMenu && reviewVisual.state !== "context") {
+        element.addEventListener("contextmenu", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          actions.showReviewMenu!(event, reviewVisual.realId);
+        });
+      }
+      return;
+    }
+
     element.addEventListener("pointerdown", (event) => actions.nodePointerDown(event, node.id));
     element.addEventListener("dblclick", (event) => {
       event.preventDefault(); event.stopPropagation(); actions.beginEdit(node.id);
@@ -196,6 +245,36 @@ export class NodeRenderer {
     element.addEventListener("contextmenu", (event) => {
       event.preventDefault(); event.stopPropagation(); actions.showContextMenu(event, node.id);
     });
+  }
+
+  /** The hover-only check/cross pair shown to the right of a pending change. */
+  private renderReviewActions(
+    element: HTMLElement,
+    realId: NodeId,
+    actions: NodeRenderActions
+  ): void {
+    const holder = element.createDiv("mtn-review-actions");
+    const accept = holder.createEl("button", {
+      cls: "mtn-review-action is-accept",
+      attr: { type: "button", "aria-label": t("review.accept") }
+    });
+    setIcon(accept, "check");
+    const reject = holder.createEl("button", {
+      cls: "mtn-review-action is-reject",
+      attr: { type: "button", "aria-label": t("review.reject") }
+    });
+    setIcon(reject, "x");
+    for (const [button, run] of [
+      [accept, () => actions.acceptReview?.(realId)],
+      [reject, () => actions.rejectReview?.(realId)]
+    ] as const) {
+      button.addEventListener("pointerdown", (event) => event.stopPropagation());
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        run();
+      });
+    }
   }
 
   /**

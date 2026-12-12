@@ -70,6 +70,13 @@ import {
 } from "../services/document-conflict";
 import { planMindTreeSave } from "../services/save-plan";
 import { restoreSnapshotDocument, snapshotKey, type TreeSnapshot } from "../services/snapshot-store";
+import type { PendingReviewSnapshot } from "../services/pending-review-store";
+import {
+  buildReviewPresentation,
+  type ReviewDecision,
+  type ReviewPresentation
+} from "../domain/review";
+import { ReviewMenu } from "./menus/review-menu";
 import { VersionComparison } from "./components/version-comparison";
 import { ThemePreviewPanel } from "./components/theme-preview";
 import { confirmUsableSource, readStableSource, STABLE_READ_DELAYS_MS, type StableSourcePorts } from "../services/stable-source-read";
@@ -195,6 +202,14 @@ interface PasteInsertionContext {
   documentSessionToken: string;
 }
 
+/** The staged review the view is showing for its current file. */
+interface ViewReviewState {
+  readonly snapshot: PendingReviewSnapshot;
+  readonly presentation: ReviewPresentation;
+  /** The persisted bytes the candidate was computed against. */
+  readonly source: string;
+}
+
 /** Text surfaces whose native behaviour wins whenever they are painted. */
 const TEXT_SURFACE_SELECTOR = "input,textarea,[contenteditable='true'],[role='textbox'],.cm-editor";
 /** Host UI that owns the gesture whenever it is painted. */
@@ -300,6 +315,12 @@ export class MindTreeView extends TextFileView {
   private externalCheckRequested = false;
   private externalCheckTask?: Promise<void>;
   private versionChoicePending = false;
+  /** Staged MCP changes; while present the canvas is a review surface. */
+  private reviewState?: ViewReviewState;
+  /** Last review item centred by the bottom-right arrows. */
+  private reviewFocusId?: NodeId;
+  private reviewRequestToken = 0;
+  private completingReview = false;
   private readonly titleRenameNodeIds = new Set<NodeId>();
   private readonly pendingTitleRenames = new Map<NodeId, PendingTitleDraft>();
   /** Guards delayed load work after this view has been detached. */
@@ -367,6 +388,8 @@ export class MindTreeView extends TextFileView {
   private searchController?: SearchController;
   /** Releases this view's subscription to the plugin-wide backlink index. */
   private backlinkUnsubscribe?: () => void;
+  /** Releases this view's subscription to the plugin-wide staged-review store. */
+  private reviewUnsubscribe?: () => void;
   /** Pending debounced reflow after the backlink index changed. */
   private backlinkRenderTimer?: number;
   /** Lazily created hover preview for the theme list in the tree settings menu. */
@@ -475,7 +498,12 @@ export class MindTreeView extends TextFileView {
     // that is currently open and releases them again when it closes.
     this.backlinkUnsubscribe?.();
     this.backlinkUnsubscribe = this.plugin.backlinks.subscribe(() => this.scheduleBacklinkRender());
-    this.registerEvent(this.app.workspace.on("css-change", () => this.onTextMetricsInvalidated()));
+    this.reviewUnsubscribe?.();
+    this.reviewUnsubscribe = this.plugin.pendingReviews.subscribe((path) => {
+      const current = this.sharedSession?.path ?? this.file?.path;
+      if (!current || normalizePath(path) !== normalizePath(current)) return;
+      void this.refreshReview();
+    });    this.registerEvent(this.app.workspace.on("css-change", () => this.onTextMetricsInvalidated()));
     this.render();
   }
 
@@ -519,6 +547,8 @@ export class MindTreeView extends TextFileView {
     this.searchController?.destroy();
     this.searchController = undefined;
     this.detachBacklinkIndex();
+    this.reviewUnsubscribe?.();
+    this.reviewUnsubscribe = undefined;
     this.minimap?.destroy();
     this.minimap = undefined;
     this.shell?.destroy();
@@ -579,6 +609,7 @@ export class MindTreeView extends TextFileView {
     // The panel must re-answer for the new document only after it is loaded;
     // asking earlier would keep the previous tree's rows or a stale spinner.
     this.refreshSearchContext();
+    await this.refreshReview();
     this.ownerWindow().setTimeout(() => void this.scanSameFolder(file), 250);
   }
 
@@ -798,7 +829,11 @@ export class MindTreeView extends TextFileView {
   }
 
   private mutationLocked(): boolean {
-    return this.plugin.updateRuntime.frozen || this.sharedSession?.mutationLocked === true;
+    return this.plugin.updateRuntime.frozen
+      || this.sharedSession?.mutationLocked === true
+      // A staged review is a decision surface, not a tree: ordinary commands stay
+      // blocked until every change is accepted or rejected.
+      || this.reviewState !== undefined;
   }
 
   /**
@@ -815,6 +850,9 @@ export class MindTreeView extends TextFileView {
   }
 
   override async save(_clear = false): Promise<void> {
+    // The staged candidate is not the document yet: nothing may reach the file
+    // until the review has been completed and applied by `completeReview()`.
+    if (this.reviewState) return;
     if (this.mutationLocked()) throw new SaveConflictError();
     // Writing a deleted path would recreate the file the user just removed.
     if (!this.backingFilePresent()) return;
@@ -901,6 +939,9 @@ export class MindTreeView extends TextFileView {
       if (session) session.acceptMetadata(accepted.document, latest, accepted.changedSettings);
       else this.document = accepted.document;
       this.setStatus(this.hasUnsavedState() ? t("status.unsaved") : t("status.saved"), this.hasUnsavedState() ? "dirty" : "saved");
+      // A staged review may have been waiting for this local edit to settle;
+      // loading it now avoids a sidecar that only appears on the next reopen.
+      if (!this.documentSession.dirty) void this.refreshReview();
       // Only a verified real write earns a snapshot: an `identical` pass leaves
       // the file untouched, and a conflict was not this save's bytes. Capture
       // the bytes this pass handed to Vault.process, not a later disk read.
@@ -1228,6 +1269,7 @@ export class MindTreeView extends TextFileView {
     this.render(layoutAnchor);
     if (this.plugin.updateRuntime.paused) this.rootEl.inert = true;
     if (updateExternalChange) this.checkExternalVersion();
+    if (this.document && !this.parseError) void this.refreshReview();
   }
 
   /**
@@ -1296,6 +1338,11 @@ export class MindTreeView extends TextFileView {
     this.imageNodePresentation?.invalidate();
     this.clearFileDropFeedback();
     this.document = undefined;
+    this.reviewState = undefined;
+    this.reviewFocusId = undefined;
+    this.reviewRequestToken += 1;
+    this.completingReview = false;
+    this.updateReviewBar();
     this.documentSessionToken = createId();
     this.parseError = undefined;
     this.parseRecheckPending = false;
@@ -1609,6 +1656,12 @@ export class MindTreeView extends TextFileView {
           // window resize must re-fit it even when the world does not move.
           else this.updateMinimap();
         }
+      },
+      review: {
+        acceptAll: () => void this.decideAllReview("accepted"),
+        rejectAll: () => void this.decideAllReview("rejected"),
+        previous: () => this.focusReviewItem(-1),
+        next: () => this.focusReviewItem(1)
       }
     });
     this.rootEl = this.shell.element;
@@ -1816,6 +1869,230 @@ export class MindTreeView extends TextFileView {
         unsaved: t("statusBar.unsaved")
       }
     }));
+  }
+
+  /** The red/green composite while a review is open, the live document otherwise. */
+  private presentedDocument(): MindTreeDocument | undefined {
+    return this.reviewState?.presentation.document ?? this.document;
+  }
+
+  /**
+   * Load or refresh the staged MCP changes for this file.
+   *
+   * Called after every load and from the pending-review subscription, so a tool
+   * call made while the tree is open appears immediately. The token discards a
+   * reply for a file this view has already switched away from.
+   */
+  private async refreshReview(layoutAnchor?: LayoutViewportAnchor): Promise<void> {
+    const file = this.file;
+    const document = this.document;
+    if (!file || !document || this.parseError) {
+      if (!this.reviewState) return;
+      this.clearReviewState(layoutAnchor);
+      return;
+    }
+    const token = ++this.reviewRequestToken;
+    const source = this.documentSession.sourceBaseline || this.sourceData;
+    let snapshot: PendingReviewSnapshot | undefined;
+    try {
+      snapshot = await this.plugin.pendingReviews.inspect(file.path, source, document);
+    } catch (error) {
+      console.error("Mind Tree Nature: the staged review could not be read", error);
+      snapshot = undefined;
+    }
+    if (this.viewClosed || token !== this.reviewRequestToken
+      || normalizePath(this.file?.path ?? "") !== normalizePath(file.path)) return;
+    if (this.hasUnsavedState()) {
+      // A review must not be mounted on top of a document that is still
+      // diverging from the disk baseline; applying the candidate would drop
+      // the local edit. The autosave retry re-enters this path afterwards.
+      if (snapshot) this.setStatus(t("review.waitForSave"), "warning");
+      return;
+    }
+    if (!snapshot) {
+      if (this.reviewState) this.clearReviewState(layoutAnchor);
+      return;
+    }
+    const presentation = buildReviewPresentation(snapshot.baseline, snapshot.candidate, snapshot.decisions);
+    if (presentation.items.length === 0) {
+      // A stored record with no differences is stale (for example all changes
+      // were already applied); drop it instead of opening an empty review.
+      await this.plugin.pendingReviews.clear(file.path, snapshot);
+      return;
+    }
+    this.reviewState = { snapshot, presentation, source };
+    this.reviewFocusId = undefined;
+    // A review is not an editing surface. The writer refuses to stage while a
+    // title draft exists, so this only closes an untouched editor.
+    this.editingNodeId = undefined;
+    this.editingDraftValue = "";
+    this.sharedSession?.releaseEditor(this.sharedParticipantId);
+    this.selectedIds.clear();
+    this.primarySelectedId = undefined;
+    this.minimap?.setEnabled(false);
+    this.render(layoutAnchor);
+    if (presentation.pendingItemIds.length === 0) void this.completeReview();
+  }
+
+  private clearReviewState(layoutAnchor?: LayoutViewportAnchor): void {
+    this.reviewState = undefined;
+    this.reviewFocusId = undefined;
+    this.render(layoutAnchor);
+    this.updateMinimap();
+  }
+
+  private applyReviewSnapshot(snapshot: PendingReviewSnapshot): void {
+    const current = this.reviewState;
+    if (!current) return;
+    const presentation = buildReviewPresentation(snapshot.baseline, snapshot.candidate, snapshot.decisions);
+    this.reviewState = { snapshot, presentation, source: current.source };
+    if (this.reviewFocusId && !presentation.pendingItemIds.includes(this.reviewFocusId)) {
+      this.reviewFocusId = undefined;
+    }
+    this.render();
+    if (presentation.pendingItemIds.length === 0) void this.completeReview();
+  }
+
+  private updateReviewBar(): void {
+    const presentation = this.reviewState?.presentation;
+    this.shell?.review.update(presentation ? {
+      visible: true,
+      processed: presentation.processedCount,
+      total: presentation.totalCount,
+      pending: presentation.pendingItemIds.length,
+      canPrevious: presentation.pendingItemIds.length > 0,
+      canNext: presentation.pendingItemIds.length > 0
+    } : { visible: false, processed: 0, total: 0, pending: 0, canPrevious: false, canNext: false });
+  }
+
+  /** Accept or reject one change; `subtree` is the right-click variant. */
+  private async decideReview(nodeId: NodeId, decision: ReviewDecision, subtree: boolean): Promise<void> {
+    const state = this.reviewState;
+    const file = this.file;
+    if (!state || !file) return;
+    let snapshot: PendingReviewSnapshot | undefined;
+    try {
+      snapshot = await this.plugin.pendingReviews.decide(
+        file.path,
+        state.source,
+        state.snapshot.baseline,
+        nodeId,
+        decision,
+        subtree
+      );
+    } catch (error) {
+      this.reportSaveFailure(error);
+      return;
+    }
+    if (this.viewClosed || this.reviewState !== state) return;
+    if (!snapshot) {
+      await this.refreshReview();
+      return;
+    }
+    this.applyReviewSnapshot(snapshot);
+  }
+
+  private async decideAllReview(decision: ReviewDecision): Promise<void> {
+    const state = this.reviewState;
+    const file = this.file;
+    if (!state || !file) return;
+    let snapshot: PendingReviewSnapshot | undefined;
+    try {
+      snapshot = await this.plugin.pendingReviews.decideAll(file.path, state.source, state.snapshot.baseline, decision);
+    } catch (error) {
+      this.reportSaveFailure(error);
+      return;
+    }
+    if (this.viewClosed || this.reviewState !== state) return;
+    if (!snapshot) {
+      await this.refreshReview();
+      return;
+    }
+    this.applyReviewSnapshot(snapshot);
+  }
+
+  /**
+   * Every change is decided: make the accepted candidate the live document and
+   * persist it in one undoable step, then drop the staged record.
+   */
+  private async completeReview(): Promise<void> {
+    const state = this.reviewState;
+    const file = this.file;
+    if (!state || !file || this.completingReview) return;
+    if (state.presentation.pendingItemIds.length > 0) return;
+    if (this.sharedSession?.mutationLocked) {
+      // An unresolved external version owns the next step; applying a candidate
+      // now would race the user's choice.
+      this.setStatus(t("status.saveConflict"), "warning");
+      return;
+    }
+    this.completingReview = true;
+    try {
+      if (state.presentation.items.length === 0) {
+        this.reviewState = undefined;
+        this.reviewFocusId = undefined;
+        this.render();
+        this.updateMinimap();
+        await this.plugin.pendingReviews.clear(file.path, state.snapshot);
+        return;
+      }
+      const previous = this.document;
+      if (!previous || this.parseError) return;
+      this.reviewState = undefined;
+      this.reviewFocusId = undefined;
+      this.document = this.documentSession.replaceDocument(previous, state.snapshot.candidate);
+      this.pruneSelection();
+      this.render();
+      this.markDocumentDirty(true, "document", false);
+      try {
+        await this.saveImmediately();
+      } catch (error) {
+        this.reportSaveFailure(error);
+        return;
+      }
+      if (this.hasUnsavedState()) {
+        // A conflict or a deferred write kept the candidate in memory; keeping
+        // the staged record is safer than reporting an applied review.
+        this.setStatus(t("status.saveConflict"), "warning");
+        return;
+      }
+      await this.plugin.pendingReviews.clear(file.path, state.snapshot);
+      this.updateMinimap();
+    } catch (error) {
+      this.reportSaveFailure(error);
+    } finally {
+      this.completingReview = false;
+    }
+  }
+
+  /** Move the review cursor through the unhandled changes, wrapping around. */
+  private focusReviewItem(direction: -1 | 1): void {
+    const state = this.reviewState;
+    if (!state) return;
+    const pending = state.presentation.pendingItemIds;
+    if (pending.length === 0) return;
+    const current = this.reviewFocusId ? pending.indexOf(this.reviewFocusId) : -1;
+    const index = current < 0
+      ? (direction > 0 ? 0 : pending.length - 1)
+      : (current + direction + pending.length) % pending.length;
+    const realId = pending[index]!;
+    this.reviewFocusId = realId;
+    this.render();
+    const presentationId = state.presentation.pendingNodeByRealId.get(realId);
+    const positioned = presentationId
+      ? this.currentLayout?.nodes.find((node) => node.id === presentationId)
+      : undefined;
+    if (positioned) this.centerCanvasOnWorldPoint(positioned.x + positioned.width / 2, positioned.y + positioned.height / 2);
+  }
+
+  private showReviewMenu(event: Pick<MouseEvent, "clientX" | "clientY">, realId: NodeId): void {
+    const state = this.reviewState;
+    if (!state) return;
+    new ReviewMenu({
+      isCurrent: () => this.reviewState === state,
+      acceptSubtree: () => void this.decideReview(realId, "accepted", true),
+      rejectSubtree: () => void this.decideReview(realId, "rejected", true)
+    }).show(event, this.rootEl.ownerDocument);
   }
 
   private async saveFromStatusBar(): Promise<void> {
@@ -2078,7 +2355,7 @@ export class MindTreeView extends TextFileView {
       this.refreshBottomStatusBar();
       return;
     }
-    const document = this.document;
+    const document = this.presentedDocument();
     if (!document) return;
     // Theme, connection geometry, layout and shape all belong to this document.
     // CSS attributes avoid duplicating rendering branches.
@@ -2132,7 +2409,13 @@ export class MindTreeView extends TextFileView {
       resourceBadgePresentation,
       imageNodePresentation: this.imageNodePresentation ?? fallbackImageNodePresentation,
       backlinks,
-      invalidResourceNodeIds: this.invalidResourceNodeIds
+      invalidResourceNodeIds: this.invalidResourceNodeIds,
+      review: this.reviewState
+        ? {
+            visualByNodeId: this.reviewState.presentation.visualByNodeId,
+            focusNodeId: this.reviewFocusId
+          }
+        : undefined
     }, {
       finishEdit: (nodeId, title) => this.finishEdit(nodeId, title),
       updateEditDraft: (nodeId, title) => this.updateEditDraft(nodeId, title),
@@ -2152,10 +2435,14 @@ export class MindTreeView extends TextFileView {
       // line", so a backlink reuses that same vault path instead of copying it.
       openBacklink: (target) => void this.openSearchedFileAtLine(target.path, target.line),
       beginImageResize: (event, nodeId, image) => this.beginImageResize(event, nodeId, image),
-      editorReady: (editor) => this.keyboardAvoidanceController?.watch(editor)
+      editorReady: (editor) => this.keyboardAvoidanceController?.watch(editor),
+      acceptReview: (realId) => void this.decideReview(realId, "accepted", false),
+      rejectReview: (realId) => void this.decideReview(realId, "rejected", false),
+      showReviewMenu: (event, realId) => this.showReviewMenu(event, realId)
     });
     this.applyViewport();
     this.refreshBottomStatusBar();
+    this.updateReviewBar();
   }
 
   /**
@@ -2292,6 +2579,7 @@ export class MindTreeView extends TextFileView {
   }
 
   private onNodePointerDown(event: PointerEvent, nodeId: NodeId): void {
+    if (this.reviewState) return;
     if (event.pointerType === "touch") return;
     if (event.button !== 0 || (event.target as HTMLElement).closest("button,input,textarea")) return;
     event.preventDefault();
@@ -2381,6 +2669,7 @@ export class MindTreeView extends TextFileView {
    * disappear as soon as the pointer enters this custom view.
    */
   private onCanvasFileDragOver(event: DragEvent): void {
+    if (this.reviewState) return;
     if (!this.document || !event.dataTransfer) return;
     event.preventDefault();
     const placement = this.resolveCanvasDropPlacement(event.clientX, event.clientY);
@@ -2594,6 +2883,7 @@ export class MindTreeView extends TextFileView {
    * theirs, and the canvas listener still owns every in-view key.
    */
   private onDocumentKeyDown(event: KeyboardEvent): void {
+    if (this.reviewState) return;
     if (event.defaultPrevented || event.isComposing || event.key !== "Tab") return;
     if (this.plugin.updateRuntime.paused || !this.document || this.parseError) return;
     if (!this.shouldRecoverStaleTab(event)) return;
@@ -2839,6 +3129,13 @@ export class MindTreeView extends TextFileView {
   }
 
   private showNodeMenu(event: Pick<MouseEvent, "clientX" | "clientY">, nodeId: NodeId): void {
+    if (this.reviewState) {
+      // Pending changes have their own two-row menu; ordinary node commands
+      // would mutate the live document underneath the review.
+      const visual = this.reviewState.presentation.visualByNodeId.get(nodeId);
+      if (visual) this.showReviewMenu(event, visual.realId);
+      return;
+    }
     const document = this.document;
     const node = document?.nodes[nodeId];
     if (!document || !node) return;

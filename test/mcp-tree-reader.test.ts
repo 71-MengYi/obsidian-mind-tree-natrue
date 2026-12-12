@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { McpToolError } from "../src/services/mcp/tool-error";
+import type { MindTreeDocument } from "../src/types";
 
 // Reading parses and projects real `.mtn.md` bytes; only the host language lookup
 // is stubbed, so the assertions cover the reader rather than a fake of it. The
@@ -36,13 +37,18 @@ function buildTree() {
   beta.nodeLink = gamma.id;
   beta.resource = { type: "file", resourceId: "rid-beta", pathHint: "Notes/Beta.md", fileKind: "note" };
   return {
+    document,
     source: serializeMindTreeFile(document),
     rootId: document.rootId,
     alpha: alpha.id, beta: beta.id, gamma: gamma.id, delta: delta.id
   };
 }
 
-function fixture(files: Record<string, string>, cacheLimit = 32) {
+function fixture(
+  files: Record<string, string>,
+  cacheLimit = 32,
+  staged?: (path: string, source: string, baseline: MindTreeDocument) => Promise<MindTreeDocument | undefined>
+) {
   const sources = new Map(Object.entries(files));
   const reads: string[] = [];
   const reader = new MindTreeReader({
@@ -53,7 +59,8 @@ function fixture(files: Record<string, string>, cacheLimit = 32) {
       if (source === undefined) throw new Error(`missing file: ${path}`);
       return source;
     },
-    parseOptions: () => ({})
+    parseOptions: () => ({}),
+    ...(staged ? { stagedDocument: staged } : {})
   }, cacheLimit);
   return { reader, sources, reads };
 }
@@ -81,6 +88,31 @@ test("list_trees enumerates mind trees only, sorted, without unreadable files", 
   assert.equal(summaries[0]!.title, "Tree");
   assert.equal(summaries[0]!.nodeCount, 5);
   assert.equal(summaries[0]!.documentId, undefined);
+});
+
+test("staged candidates are what tools read, so review state never changes structure", async () => {
+  const tree = buildTree();
+  const candidate = structuredClone(tree.document);
+  candidate.nodes[tree.alpha]!.title = "Alpha staged";
+  const added = addNode(candidate, tree.rootId, "Staged").id;
+  const { reader } = fixture({ [PATH]: tree.source }, 32, async () => candidate);
+
+  const page = await reader.readTree(PATH, 50, 0);
+  assert.equal(page.nodeCount, 6);
+  assert.ok(page.nodes.some((node) => node.title === "Alpha staged"));
+  assert.ok(page.nodes.some((node) => node.id === added));
+  assert.equal((await reader.getNode(PATH, tree.alpha)).title, "Alpha staged");
+  assert.equal((await reader.getTreeStats(PATH)).nodeCount, 6);
+});
+
+test("a failed overlay falls back to the readable baseline", async () => {
+  const tree = buildTree();
+  const { reader } = fixture({ [PATH]: tree.source }, 32, async () => {
+    throw new Error("staged review unavailable");
+  });
+  const page = await reader.readTree(PATH, 50, 0);
+  assert.equal(page.nodeCount, 5);
+  assert.equal(page.nodes.some((node) => node.title === "Alpha staged"), false);
 });
 
 test("read_tree pages through document order with parents and depths", async () => {

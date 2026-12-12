@@ -3,6 +3,8 @@ import { BottomStatusBar } from "./bottom-status-bar";
 import type { CanvasShellActions, CanvasShellLabels } from "./canvas-shell";
 import { CanvasShell } from "./canvas-shell";
 import type { StatusMessageState } from "./models";
+import type { ReviewBarActions } from "./review-bar";
+import { ReviewBar } from "./review-bar";
 import type { TopToolbarActions, TopToolbarLabels } from "./top-toolbar";
 import { TopToolbar } from "./top-toolbar";
 import { DisposableUiObject, DisposerBag } from "./ui-object";
@@ -37,6 +39,7 @@ export interface MindTreeViewShellActions {
   readonly toolbar: TopToolbarActions;
   readonly bottom: BottomStatusBarActions;
   readonly canvas: CanvasShellActions;
+  readonly review: ReviewBarActions;
 }
 
 /**
@@ -49,6 +52,7 @@ export class MindTreeViewShell {
   readonly toolbar: TopToolbar;
   readonly status: StatusIndicator;
   readonly bottom: BottomStatusBar;
+  readonly review: ReviewBar;
   readonly canvas: CanvasShell;
   private readonly cleanup = new DisposerBag();
 
@@ -60,6 +64,7 @@ export class MindTreeViewShell {
     this.toolbar = new TopToolbar(this.element, labels.toolbar, actions.toolbar);
     this.status = new StatusIndicator(this.element);
     this.bottom = new BottomStatusBar(this.element, labels.bottom, actions.bottom);
+    this.review = new ReviewBar(this.element, actions.review);
     this.canvas = new CanvasShell(this.element, labels.canvas, actions.canvas);
     // DisposerBag releases in reverse order: children first, root last.
     this.cleanup.add(() => this.element.remove());
@@ -67,6 +72,7 @@ export class MindTreeViewShell {
     this.cleanup.add(() => this.toolbar.destroy());
     this.cleanup.add(() => this.status.destroy());
     this.cleanup.add(() => this.bottom.destroy());
+    this.cleanup.add(() => this.review.destroy());
     this.cleanup.add(() => this.canvas.destroy());
     const tooltips = new AdaptiveTooltipController(this.element);
     this.cleanup.add(() => tooltips.destroy());

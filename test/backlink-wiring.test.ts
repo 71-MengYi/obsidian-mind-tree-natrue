@@ -85,7 +85,7 @@ test("a pill opens its note through the existing search open-and-locate path", (
 
 test("the node renderer draws circles and the expanding pill list", () => {
   assert.match(renderer, /readonly backlinks\?: BacklinkEntries;/);
-  assert.match(renderer, /if \(!state\.readOnly\) this\.renderBacklinks\(/);
+  assert.match(renderer, /if \(!state\.readOnly && !reviewVisual\) this\.renderBacklinks\(/);
   for (const className of [
     "mtn-node-backlinks",
     "mtn-backlink-dots",

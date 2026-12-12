@@ -1,11 +1,11 @@
 import { addNode, deleteNodeOnly, getDepth, moveNodes, renameNode } from "../../domain/tree";
 import { createNodeLink, NodeLinkError, removeNodeLinks } from "../../domain/node-link";
-import { parseMindTreeFile, serializeMindTreeFile, type ParseMindTreeOptions } from "../../format/document";
+import { parseMindTreeFile, type ParseMindTreeOptions } from "../../format/document";
 import { isMindTreePath } from "../../format/resource-id";
 import { MAX_MIND_TREE_DEPTH, MAX_MIND_TREE_NODES, exceedsDepthBudget, exceedsNodeBudget } from "../../input-limits";
 import { t } from "../../i18n";
 import type { MindTreeDocument, NodeId, ResourceRef } from "../../types";
-import { assessExternalVersion, createManagedMindTreeSnapshot, sameManagedMindTreeSnapshot } from "../document-conflict";
+import { assessExternalVersion } from "../document-conflict";
 import { SaveConflictError } from "../document-session";
 import type { MindTreeSessionRegistry, SharedMindTreeSession } from "../mind-tree-session-registry";
 import { canonicalTreePath } from "../pending-conflict-store";
@@ -30,7 +30,7 @@ export interface MindTreeSessionWriterPorts {
   sessions: MindTreeSessionRegistry;
   fileExists(path: string): boolean;
   read(path: string): Promise<string>;
-  /** `Vault.process`: the compare-and-set write, under the vault's per-file lock. */
+  /** `Vault.process`: the compare-and-set read, under the vault's per-file lock. */
   process(path: string, transform: (source: string) => string): Promise<unknown>;
   parseOptions(): Readonly<ParseMindTreeOptions>;
   /** Turns one existing vault file into a stable resource reference. */
@@ -38,6 +38,21 @@ export interface MindTreeSessionWriterPorts {
   creation: MindTreeCreatePort;
   /** Tells open views for this path to re-read the disk after a refused write. */
   notifyExternalChange(path: string): void;
+  /**
+   * The durable staging area. Tool writes extend a candidate here instead of
+   * the `.mtn.md`, so the user can review every change before it is applied.
+   */
+  review: MindTreeReviewStagePort;
+}
+
+/** Narrow boundary the writer needs from the pending-review store. */
+export interface MindTreeReviewStagePort {
+  stage(input: {
+    path: string;
+    baselineSource: string;
+    baseline: MindTreeDocument;
+    run: (candidate: MindTreeDocument) => NodeId;
+  }): Promise<{ nodeId: NodeId; snapshot: { candidate: MindTreeDocument } }>;
 }
 
 export interface MindTreeWriteOutcome {
@@ -54,31 +69,29 @@ export interface MindTreeDeleteOutcome {
   readonly promotedChildIds: NodeId[];
 }
 
-/** A refusal recorded inside the compare-and-set callback. */
-type Refusal = { readonly kind: "conflict" } | { readonly kind: "error"; readonly error: unknown };
-
 /**
- * Headless document writes for MCP tools.
+ * Headless *staged* writes for MCP tools.
  *
- * Every write is an ordinary, undoable tree command applied to the *shared*
- * session for that path, inside that session's serial write lane, and persisted
- * through `Vault.process` so the baseline comparison and the write happen under
- * one per-file lock. Three rules are non-negotiable:
+ * A tool never edits `.mtn.md`: `apply` reads the newest bytes under the vault's
+ * per-file lock, proves the live session agrees with them, and then extends the
+ * durable review candidate maintained by the pending-review store. The view
+ * diffs that candidate against the baseline and asks the user to accept or
+ * reject each change; only an approved candidate reaches the file. Three rules
+ * are non-negotiable:
  *
- * 1. The in-memory document is only ever published after the persisted bytes
- *    were read back and proved to carry the same machine data.
+ * 1. A tool may not stage a change on top of a document with unsaved local work
+ *    or an unresolved external version, because the review baseline would then
+ *    describe a tree the user cannot see.
  * 2. If the disk no longer matches the session baseline — another editor wrote,
- *    the identity changed, or the external data cannot be parsed — the write is
- *    abandoned and reported, never forced.
+ *    the identity changed, or the external data cannot be parsed — staging is
+ *    abandoned and reported, never forced onto the new tree.
  * 3. A file that already has a file-level lock the writer cannot see
  *    (`mutationLocked`) is refused, because the user is in the middle of
  *    resolving something and a tool must not decide it for them.
  *
- * When a `MindTreeView` is open for the path, it is deliberately *not* bypassed:
- * the view and this writer share one session, one history and one write lane, so
- * an MCP edit is undoable in the canvas and the canvas repaints from the same
- * document that was persisted. An open inline editor is committed by the session
- * before the command runs, so a draft the user is typing is never lost.
+ * Tool reads and later tool calls see the staged candidate, i.e. the tree as if
+ * every staged change had been accepted, so review state never changes the
+ * structure a client works against.
  */
 export class MindTreeSessionWriter {
   constructor(private readonly ports: MindTreeSessionWriterPorts) {}
@@ -204,11 +217,12 @@ export class MindTreeSessionWriter {
   }
 
   /**
-   * The single guarded write boundary every command goes through.
+   * The single guarded staging boundary every command goes through.
    *
-   * The command runs *inside* the compare-and-set callback: the baseline check,
-   * the tree command and the serialisation are one synchronous step, so no view
-   * mutation or second writer can slip between them.
+   * The command runs on a clone of the staged candidate inside the session's
+   * serial lane, so two tool calls from the same client cannot interleave, and
+   * no view mutation or file write can slip between the baseline check and the
+   * staging write.
    */
   private async apply(
     treePath: string,
@@ -224,68 +238,48 @@ export class MindTreeSessionWriter {
       await this.initialize(session, path);
       return await session.history.runExclusiveWrite(async () => {
         if (session.mutationLocked) throw this.conflictLocked();
+        // The review baseline must be the tree the user sees. A draft or an
+        // unsaved local command would otherwise surface as tool changes.
+        if (session.draft) throw this.unsavedChanges();
         if (session.commitEditorBeforeMutation(HEADLESS_ORIGIN) === "rejected") throw this.conflictLocked();
-        const current = session.document;
-        if (!current) throw new McpToolError("tree-not-found", t("mcp.error.treeNotFound", { target: path }));
-        const baseline = session.history.sourceBaseline || session.source;
-        const revision = session.history.currentRevision;
+        if (session.history.dirty) throw this.unsavedChanges();
         const options = this.ports.parseOptions();
-
-        let serialized: string | undefined;
-        let next: MindTreeDocument | undefined;
-        let commandNodeId: NodeId | undefined;
-        let refusal: Refusal | undefined;
+        let latest = "";
+        // Reading through `Vault.process` hands us the newest bytes under the
+        // same per-file lock a write would use, while returning them unchanged
+        // makes Obsidian skip the write entirely.
+        await this.ports.process(path, (source) => {
+          latest = source;
+          return source;
+        });
+        if (!latest) throw new McpToolError("tree-not-found", t("mcp.error.treeNotFound", { target: path }));
+        let baseline: MindTreeDocument;
         try {
-          await this.ports.process(path, (latest) => {
-            const assessment = assessExternalVersion(baseline, session.document ?? current, latest, options);
-            if (assessment.kind !== "unchanged") {
-              // `choose` means a real external edit, `blocked` means an identity
-              // or format problem. Both end the attempt; neither may be forced.
-              refusal = { kind: "conflict" };
-              return latest;
-            }
-            try {
-              const draft = session.history.execute(assessment.document, (draftDocument) => {
-                commandNodeId = run(draftDocument);
-              });
-              serialized = serializeMindTreeFile(draft, latest);
-              next = draft;
-              // The vault modify event this write raises must not be mistaken
-              // for someone else's edit by an attached view's external check.
-              session.beginWrite(serialized);
-              return serialized;
-            } catch (error) {
-              refusal = { kind: "error", error };
-              return latest;
-            }
+          baseline = parseMindTreeFile(latest, options).document;
+        } catch {
+          throw new McpToolError("tree-not-found", t("mcp.error.treeNotFound", { target: path }));
+        }
+        if (session.document) {
+          const liveBaseline = session.history.sourceBaseline || session.source;
+          const assessment = assessExternalVersion(liveBaseline, session.document, latest, options);
+          if (assessment.kind !== "unchanged") {
+            // `choose` means a real external edit, `blocked` means an identity
+            // or format problem. Both end the attempt; neither may be forced.
+            this.ports.notifyExternalChange(path);
+            throw new McpToolError("save-conflict", t("mcp.error.saveConflict"));
+          }
+        }
+        try {
+          const staged = await this.ports.review.stage({
+            path,
+            baselineSource: latest,
+            baseline,
+            run
           });
-        } finally {
-          if (serialized !== undefined) session.endWrite(serialized);
+          return { path, document: staged.snapshot.candidate, nodeId: staged.nodeId };
+        } catch (error) {
+          throw this.toToolError(error, fallback);
         }
-
-        if (refusal?.kind === "conflict") {
-          this.ports.notifyExternalChange(path);
-          throw new McpToolError("save-conflict", t("mcp.error.saveConflict"));
-        }
-        if (refusal?.kind === "error") throw this.toToolError(refusal.error, fallback);
-        if (serialized === undefined || next === undefined) {
-          // Defensive: the callback either produced bytes or recorded a refusal.
-          throw new McpToolError("save-conflict", t("mcp.error.saveConflict"));
-        }
-
-        const verifiedSource = await this.ports.read(path);
-        if (!this.verifies(serialized, verifiedSource, options)) {
-          // Someone wrote between our write and our read-back. The in-memory
-          // document stays unpublished: never present unverified bytes as saved.
-          this.ports.notifyExternalChange(path);
-          throw new McpToolError("file-changed", t("mcp.error.fileChanged"));
-        }
-
-        // Only now is the write real: publish it to every attached view.
-        session.history.markSaved(revision, verifiedSource);
-        session.replaceDocument(next, HEADLESS_ORIGIN);
-        session.replaceSource(verifiedSource, HEADLESS_ORIGIN);
-        return { path, document: next, nodeId: commandNodeId ?? next.rootId };
       });
     } finally {
       // A session nobody else uses is dropped again; a session an open view owns
@@ -304,18 +298,6 @@ export class MindTreeSessionWriter {
     } catch (error) {
       session.initialize(undefined, source, error instanceof Error ? error.message : String(error));
       throw new McpToolError("tree-not-found", t("mcp.error.treeNotFound", { target: path }));
-    }
-  }
-
-  private verifies(serialized: string, verifiedSource: string, options: Readonly<ParseMindTreeOptions>): boolean {
-    try {
-      return sameManagedMindTreeSnapshot(
-        createManagedMindTreeSnapshot(serialized, options),
-        createManagedMindTreeSnapshot(verifiedSource, options)
-      );
-    } catch {
-      // Invalid or future data on disk must never count as a verified write.
-      return false;
     }
   }
 
@@ -341,6 +323,11 @@ export class MindTreeSessionWriter {
 
   private conflictLocked(): McpToolError {
     return new McpToolError("conflict-locked", t("mcp.error.conflictLocked"));
+  }
+
+  /** The review baseline must be a settled document, not a half-open editor. */
+  private unsavedChanges(): McpToolError {
+    return new McpToolError("save-conflict", t("mcp.error.unsavedChanges"));
   }
 
   private nodeNotFound(nodeId: NodeId): McpToolError {

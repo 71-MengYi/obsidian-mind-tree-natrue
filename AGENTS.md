@@ -50,7 +50,7 @@
 | `node .github/scripts/verify-release.mjs <tag>` | 按插件更新器规则自检线上 Release 资产 | 发布后 |
 | `node scripts/bump-version.mjs <patch\|minor\|major\|X.Y.Z>` | 提升 `manifest.json` 版本并写入 `versions.json` | 决定发布时（见 §6） |
 
-> 沙箱基线：全量 **1232 pass / 0 fail**（112 个测试文件），无“必然失败”文件；UI 隔离测试已改用 `test/helpers/module-loader.ts` 装载真实 TS 源码，不再依赖 esbuild `buildSync`。官方 `npm test`（`tsx`）仍需提权，因为 tsx/esbuild 要 spawn 子进程走管道；受限沙箱用装载器直接跑 `node:test` 即可。可复现命令与原因见 `docs/history/decisions.md` 的 D32–D37。
+> 沙箱基线：全量 **1293 pass / 0 fail**（118 个测试文件），无“必然失败”文件；UI 隔离测试已改用 `test/helpers/module-loader.ts` 装载真实 TS 源码，不再依赖 esbuild `buildSync`。官方 `npm test`（`tsx`）仍需提权，因为 tsx/esbuild 要 spawn 子进程走管道；受限沙箱用装载器直接跑 `node:test` 即可。可复现命令与原因见 `docs/history/decisions.md` 的 D32–D37。
 
 ---
 
@@ -59,8 +59,8 @@
 ```
 mind-tree-nature/
 ├── AGENTS.md                   ← 本文件：Agent 规则与索引
-├── src/                        源码（191 个 .ts，唯一的开发区域）
-├── test/                       单元测试（112 个 *.test.ts + test/helpers/ 2 个）
+├── src/                        源码（201 个 .ts，唯一的开发区域）
+├── test/                       单元测试（118 个 *.test.ts + test/helpers/ 2 个）
 ├── docs/                       产品与技术基线（入口 docs/index.md；按 rules/product/interface/format/architecture/quality/history/archive 分层，见第 4 节）
 ├── assets/                     README 用图片（mind-tree-nature-header.png）
 ├── .github/
@@ -96,16 +96,16 @@ src/
 ├── view-routing.ts            视图类型常量；isMindTreePath 转发自 format/resource-id（唯一判定）
 ├── numeric.ts                 clamp（唯一实现）
 ├── lru-cache.ts               evictOldest（唯一淘汰实现）
-├── domain/      (11) 纯领域，零 Obsidian 依赖：tree.ts、tree-index.ts、markers.ts、runtime-node.ts、clipboard-payload.ts、custom-markers.ts、url.ts、node-link.ts（单向节点关联）、branch-reference.ts（跨文件分支引用）、backlink.ts（反向引用目标类型）、branch-reference-scan.ts（笔记内引用块扫描）
+├── domain/      (13) 纯领域，零 Obsidian 依赖：tree.ts、tree-index.ts、markers.ts、runtime-node.ts、clipboard-payload.ts、custom-markers.ts、url.ts、node-link.ts（单向节点关联）、branch-reference.ts（跨文件分支引用）、backlink.ts（反向引用目标类型）、branch-reference-scan.ts（笔记内引用块扫描）、review.ts（MCP 审批差异/复合树/拒绝回滚）
 ├── format/      (9)  .mtn.md 格式：document.ts、outline.ts、mermaid.ts（分支 → Mermaid mindmap 代码块）、migrations.ts、document-identity.ts、resource-id.ts、node-title.ts、regions.ts（数据区/大纲区定位，内容索引、与行号无关）、yaml-patch.ts（只补丁插件拥有的 YAML 键，注释与键序逐字节保留）
 ├── i18n/        (2)  catalog.ts（EN 真源 + ZH）、index.ts（t()）
 ├── render/      (10) ★ 中性渲染层（零 ui、零 services、零 Obsidian）：layout、text-measurer(纯)、resource-badges(纯)、image-nodes(纯)、presentation、theme-presets、viewport、minimap(纯投影)、color、inline-math
-├── services/   (30)  会话/冲突/资源/模板/导出/设置持久化/分支引用解析/版本快照（`snapshot-store.ts`）/反向引用索引（`backlink-index.ts`）/Canvas 导出（`canvas-export.ts`）/稳定读取（`stable-source-read.ts`）/保存计划（`save-plan.ts`）等；updates/ 另有 7 个自更新文件，mcp/ 另有 MCP 协议与宿主接线，ai/ 另有模型提供商预设/校验/OAuth/连通性测试
+├── services/   (31)  会话/冲突/资源/模板/导出/设置持久化/分支引用解析/版本快照（`snapshot-store.ts`）/MCP 审批暂存（`pending-review-store.ts`）/反向引用索引（`backlink-index.ts`）/Canvas 导出（`canvas-export.ts`）/稳定读取（`stable-source-read.ts`）/保存计划（`save-plan.ts`）等；updates/ 另有 7 个自更新文件，mcp/ 另有 MCP 协议与宿主接线，ai/ 另有模型提供商预设/校验/OAuth/连通性测试
 └── ui/         (21)  视图与全部 DOM/SVG：
-    ├── components/     (15) view-shell（含 StatusIndicator）、canvas-shell、工具栏、状态栏、预览、笔记内嵌分支视图、小地图、ui-object 基类
+    ├── components/     (16) view-shell（含 StatusIndicator）、canvas-shell、工具栏、状态栏、审批底栏（review-bar）、预览、笔记内嵌分支视图、小地图、ui-object 基类
     ├── controllers/    (13) 画布交互、键盘、拖拽、触摸手势、剪贴板、搜索、图片缩放、键盘避让…
     ├── renderers/       (5) node-renderer、connection-renderer、node-render-model、backlink-render-model
-    ├── menus/           (8) 节点右键菜单、树设置菜单、工具栏菜单、快捷键帮助、主题预览、复制/导出菜单描述、嵌套菜单能力探测
+    ├── menus/           (10) 节点右键菜单、树设置菜单、工具栏菜单、快捷键帮助、主题预览、复制/导出菜单描述、审批子树菜单、嵌套菜单能力探测
     ├── modals/         (15) 新建/删除/移动/导入/文件建议/更新提示、版本历史等对话框（节点关联选择窗口已删除）
     ├── settings-pages/ (10) 基础设置、思维导图、主题笔记、插件更新分区、管理标记
     ├── view-ops/        (4) 视图命令层：复制/导出/剪切（exchange-ops）、节点结构/删除（node-ops）、资源关联/移动/标题同步（resource-ops）、设置写入（settings-ops）
@@ -286,7 +286,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 
 ## 5. 测试结构
 
-- 位置：`test/*.test.ts`（**平铺**，112 个文件，1232 个用例）+ `test/helpers/`（2 个：`module-loader.ts`、`pending-conflict-io.ts`）。**沙箱基线 = 1232 pass / 0 fail**，没有“必然失败”文件；官方 `npm test`（`tsx`）在受限沙箱仍需提权，因为 tsx/esbuild 要 spawn 子进程走管道。`test/mcp-http-transport.test.ts` 使用真实 `node:http`，端口占用抖动时单独重跑该文件。
+- 位置：`test/*.test.ts`（**平铺**，118 个文件，1293 个用例）+ `test/helpers/`（2 个：`module-loader.ts`、`pending-conflict-io.ts`）。**沙箱基线 = 1293 pass / 0 fail**，没有“必然失败”文件；官方 `npm test`（`tsx`）在受限沙箱仍需提权，因为 tsx/esbuild 要 spawn 子进程走管道。`test/mcp-http-transport.test.ts` 使用真实 `node:http`，端口占用抖动时单独重跑该文件。
 - 框架：`node:test` + `node:assert/strict`，官方由 `tsx` 运行；所有文件在**同一进程**（`--test-isolation=none`），全局状态泄漏会互相污染。
 - **UI 隔离测试用 `test/helpers/module-loader.ts` 的 `loadModule()`，不再依赖 esbuild**：用法是 `const { X } = loadModule<{ X: ... }>("src/ui/xxx.ts", { obsidian: stub, globals: { console, setTimeout, Event, CSS } })`；每次调用在私有 VM realm 中装载真实 TypeScript 源码，`obsidian` 边界与假全局由测试显式注入（不会隐式继承宿主全局）。TypeScript 7 的原生编译器没有 `transpileModule`，装载器回退为一次性 `tsc` emit 到仓库内忽略目录 `.mtn-test-build/`，stdio 走文件而非管道。**`loadModule()` 与取出的符号必须放在第一个 `test()` 注册之前**——Node 24 的 `--test-isolation=none` 会吞掉注册之后发生的顶层异常，导致该文件后续用例被静默跳过（`test/theme-menu-hover.test.ts` 曾因此从 18 条缩成 7 条）。
 - 命名：多数与源文件同名（`src/format/document.ts` ↔ `test/format.test.ts`）；少数按主题聚合（`exchange.test.ts` 覆盖导入导出与剪贴板、`safety.test.ts` 覆盖数据安全、`identity-repair.test.ts` 覆盖身份恢复）。

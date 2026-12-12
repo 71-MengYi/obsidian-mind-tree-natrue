@@ -43,7 +43,7 @@
 | 改大纲、节点关联、分支引用与内嵌视图 | [文档格式 §7.6/§7.8](format/document-format.md)、[交互 §6.6/§6.10](interface/interactions.md)、决策 D9–D14 | 对应 `test/node-link*`、`test/branch-reference*` |
 | 改资源索引、文件事件、重建 | [资源索引 §8](architecture/resource-index.md)、决策 D43 | `test/resource-*.test.ts` |
 | 改渲染、布局、主题、小地图、导出 | [技术设计 §9.3](architecture/technical-design.md)、[界面 §5.5](interface/interface-overview.md)、决策 D19–D21、D42、D47 | `test/layout.test.ts`、`test/minimap*`、`test/canvas-export.test.ts` |
-| 改 MCP 服务 | [设置页 §16.3](interface/settings-pages.md)、[技术设计 §12.3](architecture/technical-design.md)、决策 D23–D28 | `test/mcp-*.test.ts` |
+| 改 MCP 服务（协议 / 工具 / 修改审批） | [设置页 §16.3](interface/settings-pages.md)、[交互 §6.11](interface/interactions.md)、[技术设计 §12.3](architecture/technical-design.md)、决策 D23–D28、D50 | `test/mcp-*.test.ts`、`test/review*.test.ts`、`test/pending-review-store.test.ts` |
 | 改模型提供商 / OAuth / 模型目录 | [设置页 §16.4](interface/settings-pages.md)、决策 D29–D31 | `test/ai-*.test.ts` |
 | 改 i18n 文案 | [全局约束 7](rules/global-constraints.md)、决策 D41 | `src/i18n/catalog.ts`、`test/i18n.test.ts` |
 | 补测试 / 排查测试环境 | [测试策略 §13](quality/testing.md)、决策 D32–D37 | `test/helpers/module-loader.ts` |
@@ -89,7 +89,7 @@
 ## 6. 当前状态与未完成
 
 - **实现状态**：代码侧功能已按基线与决策实现，`npm run check` 与测试套件的通过标准见 `AGENTS.md` §1/§5。
-- **未做真实 Obsidian 人工验收**（反复出现在 2026-10/11 的记录里，需以代码现状复核）：小地图、版本历史、反向引用圆点/胶囊、Canvas 导出、移动端触摸、AI 供应商/OAuth、单服务器 MCP、分支引用内嵌视图、搜索面板、自定义标记视觉、资源图标与失效红色图标、右键「创建新思维树」。
+- **未做真实 Obsidian 人工验收**（反复出现在 2026-10/11 的记录里，需以代码现状复核）：小地图、版本历史、反向引用圆点/胶囊、Canvas 导出、移动端触摸、AI 供应商/OAuth、单服务器 MCP、MCP 修改审批（红绿 diff、悬浮勾叉、子树菜单、底栏与 `x/n` 导航）、分支引用内嵌视图、搜索面板、自定义标记视觉、资源图标与失效红色图标、右键「创建新思维树」。
 - **未做真实同步环境验收**：跨设备自动采用外部版本、MCP 令牌跨设备固定。
 - **已知未完成**：跨文件节点关联（当前 `nodeLink` 仅同文档）；未决冲突改「内存 + 有界 localStorage」；「恢复上一次成功数据」命令；底部状态栏 `nodeLinked`；内嵌分支视图与 `MindTreeView` 的 DOM 运行时测试。
 - **受限沙箱**：`npm run build` 仍可能 `spawn EPERM`，发布前需在正常环境构建；测试替代命令见 `AGENTS.md` §5。
