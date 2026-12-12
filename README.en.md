@@ -194,7 +194,7 @@ After the MCP server section, **Settings → Mind Tree Nature → AI** adds a **
 - Web links are stored but never fetched in the background.
 - All UI text ships as Simplified Chinese and English i18n resources and follows your Obsidian language.
 
-See [the design document](docs/requirements.md) for the product and technical baseline.
+See [the documentation index](docs/index.md) for the product and technical baseline.
 
 ## Development
 

@@ -1,8 +1,9 @@
-# 右侧搜索窗口 · 接口契约（本轮并行开发的唯一事实来源）
+# 右侧搜索窗口 · 接口契约（已归档）
 
-> 状态：临时实现契约（本轮任务完成后可删）
-> 需求来源：用户本轮原始需求 + `docs/requirements.md` 全局约束 7 / 20，`docs/02-interface-interactions.md` §5.3
-> 目标基线：`docs/` 优先于本文件；本文件只固定"谁写哪个文件、暴露什么接口"，避免并行冲突。
+> 状态：已归档（2026-12-12）。搜索窗口已交付，本文件仅作为当时并行开发的接口契约留档，不再维护。  
+> 文档层级：归档 · 非基线  
+> 导航：[文档索引](../index.md)
+
 
 ## 0. 最终交互结果（验收口径）
 
@@ -28,7 +29,7 @@
 | `styles.css`（只追加 `.mtn-search-*` 规则） | panel 队友 |
 | `src/i18n/catalog.ts` | docs 队友 |
 | `src/ui/menus/keyboard-help.ts` | docs 队友 |
-| `docs/02-interface-interactions.md`、`docs/06-quality-roadmap.md`、`README.md`、`README.en.md`、`docs/memory.md` | docs 队友 |
+| `docs/interface/interface-overview.md`、`docs/quality/acceptance.md`、`README.md`、`README.en.md`、`docs/history/decisions.md` | docs 队友 |
 | `src/ui/mind-tree-view.ts`、`src/ui/ui-contracts.ts`、`src/main.ts`、必要时 `src/services/*` | Lead |
 
 任何人不得修改上表之外的文件；发现必须改别处时，先发消息给 Lead。

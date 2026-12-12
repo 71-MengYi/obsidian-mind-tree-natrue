@@ -2,7 +2,7 @@
 
 > 本文件是本仓库对 AI Agent（以及任何自动化协作者）的**唯一入口**：先在这里找到"该读什么、该改哪里、改完跑什么"，再动手。
 >
-> - 核对基线：2026-10-11（在 2026-10-09 `master` @ `768bfc9` 之上完成一轮「合并 / 简化」重构，落点与坑见 `docs/memory.md` 同日条目）；远端 `git@github.com:71-MengYi/obsidian-mind-tree-natrue.git`（`natrue` 是历史拼写，**不要顺手改正**，改名会破坏安装链接）。
+> - 核对基线：2026-10-11（在 2026-10-09 `master` @ `768bfc9` 之上完成一轮「合并 / 简化」重构，落点与坑见 `docs/history/decisions.md` 的对应条目）；远端 `git@github.com:71-MengYi/obsidian-mind-tree-natrue.git`（`natrue` 是历史拼写，**不要顺手改正**，改名会破坏安装链接）。
 > - 规则优先级：`docs/` 产品与技术基线 **>** 本文件 **>** 其他约定。冲突时以 `docs/` 为准，并把本文件改对。
 > - 目录/命令/规则发生变化时，请同步更新本文件。
 
@@ -50,7 +50,7 @@
 | `node .github/scripts/verify-release.mjs <tag>` | 按插件更新器规则自检线上 Release 资产 | 发布后 |
 | `node scripts/bump-version.mjs <patch\|minor\|major\|X.Y.Z>` | 提升 `manifest.json` 版本并写入 `versions.json` | 决定发布时（见 §6） |
 
-> 沙箱基线：全量 **1232 pass / 0 fail**（112 个测试文件），无“必然失败”文件；UI 隔离测试已改用 `test/helpers/module-loader.ts` 装载真实 TS 源码，不再依赖 esbuild `buildSync`。官方 `npm test`（`tsx`）仍需提权，因为 tsx/esbuild 要 spawn 子进程走管道；受限沙箱用装载器直接跑 `node:test` 即可。可复现命令与原因见 `docs/memory.md`。
+> 沙箱基线：全量 **1232 pass / 0 fail**（112 个测试文件），无“必然失败”文件；UI 隔离测试已改用 `test/helpers/module-loader.ts` 装载真实 TS 源码，不再依赖 esbuild `buildSync`。官方 `npm test`（`tsx`）仍需提权，因为 tsx/esbuild 要 spawn 子进程走管道；受限沙箱用装载器直接跑 `node:test` 即可。可复现命令与原因见 `docs/history/decisions.md` 的 D32–D37。
 
 ---
 
@@ -58,10 +58,10 @@
 
 ```
 mind-tree-nature/
-├── agent.md                    ← 本文件：Agent 规则与索引
+├── AGENTS.md                   ← 本文件：Agent 规则与索引
 ├── src/                        源码（191 个 .ts，唯一的开发区域）
 ├── test/                       单元测试（112 个 *.test.ts + test/helpers/ 2 个）
-├── docs/                       产品与技术基线文档（Agent 必读，见第 4 节）
+├── docs/                       产品与技术基线（入口 docs/index.md；按 rules/product/interface/format/architecture/quality/history/archive 分层，见第 4 节）
 ├── assets/                     README 用图片（mind-tree-nature-header.png）
 ├── .github/
 │   ├── workflows/ci.yml        每次 push/PR：check + build + 产物校验
@@ -132,7 +132,7 @@ src/format/ + i18n/    .mtn.md 解析/序列化/迁移/大纲；文案
 src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试）
 ```
 
-**硬约束**：`ui/` 内的组件**不得**反向导入 `MindTreeView` 或插件主类（`docs/05-technical-design.md` §9.1）。界面事件先转成命名操作 → 领域命令产生新文档状态 → 视图重算并调用组件 `update()`。组件不得直接改文档模型。
+**硬约束**：`ui/` 内的组件**不得**反向导入 `MindTreeView` 或插件主类（`docs/architecture/technical-design.md` §9.1）。界面事件先转成命名操作 → 领域命令产生新文档状态 → 视图重算并调用组件 `update()`。组件不得直接改文档模型。
 
 `render/` 只放纯函数与纯数据（可脱离 DOM 测试）；需要 Canvas、`getComputedStyle`、Obsidian DOM 扩展的 `Browser*` 适配器留在 `ui/`（`ui/text-measurer.ts`、`ui/resource-badges.ts`、`ui/image-nodes.ts`），并反向依赖 `render/`。这样 `services/export.ts` 可以与画布共用同一套布局与测量，而不必反过来 import `ui/`。
 
@@ -231,7 +231,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 
 ### 3.3 docs 概念名 ↔ 代码落点
 
-`docs/05-technical-design.md` §9.1 用的是**概念名**，代码里没有同名标识符。检索时按下表换算：
+`docs/architecture/technical-design.md` §9.1 用的是**概念名**，代码里没有同名标识符。检索时按下表换算：
 
 | 设计文档中的名字 | 代码落点 |
 | --- | --- |
@@ -261,18 +261,24 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 
 ## 4. docs 目录导览
 
-`docs/requirements.md` 是**导航页**（含 20 条全局交互与格式约束），其余文档按章节编号连续。
+`docs/index.md` 是**唯一入口**（分层地图 + 任务速查 + 章节映射）。章节号 **§1–17** 全局唯一且稳定；重组后第 16 章是设置页规格、第 17 章是扩展功能验收，只追加编号、不重排。
 
 | 文件 | 章节 | 内容 | 何时读 |
 | --- | --- | --- | --- |
-| `docs/requirements.md` | 导航 + 全局约束 | 文档索引；**20 条全局交互与格式约束**（最高优先级的硬规则） | 任何任务开始前先扫一遍 |
-| `docs/01-product-scope.md` | 1–4 | 产品定位、术语、用户场景、P0/P1/P2 功能范围与**非目标** | 判断某功能是否属于范围 |
-| `docs/02-interface-interactions.md` | 5–6 | 主视图、左上菜单、工具栏、状态栏、节点视觉；打开/收集/选择编辑/新增/拖拽/右键菜单/创建关联/移动/删除/复制粘贴导入导出 | 改任何界面与交互 |
-| `docs/03-document-format.md` | 7 | `.mtn.md` 文件头、示例、版本迁移、压缩序列化与校验、文档数据模型、大纲与外部编辑、保存与未决暂存 | 改文件格式、解析、序列化 |
-| `docs/04-resource-index.md` | 8 | 稳定资源 ID、文件内表示、引用解析顺序、文件事件、手动重建、设置同步、批量关联结果 | 改资源索引与文件关联 |
-| `docs/05-technical-design.md` | 9–12 | 模块划分、状态流、渲染与性能策略、版本迁移约束、设置设计、异常处理与数据安全、跨平台/可访问性/安全 | 改架构、性能、设置、冲突处理 |
-| `docs/06-quality-roadmap.md` | 13–15 | 测试策略（单元/集成/视觉手工）、**25 条 P0 验收标准**、里程碑 M1–M4 | 判断"做完没有"、补测试 |
-| `docs/memory.md` | — | **Agent 跨会话记忆位**（不是产品文档）：按日期记录结论、落点、未完成事项与环境坑。已有 2026-10-09「未决冲突孤儿清理」、沙箱测试替代命令与 2026-10-13「分支引用 / 笔记内嵌只读分支视图」等条目 | 任务开始前扫一眼、收尾时追加 |
+| `docs/index.md` | — | **总索引**：分层地图、任务速查、§1–17 章节映射、维护约定与未完成清单 | 任何任务开始前先看 |
+| `docs/rules/global-constraints.md` | 20 条 | **20 条全局交互与格式约束**（最高优先级硬规则，按条号引用） | 任何任务，必读 |
+| `docs/product/product-scope.md` | 1–4 | 产品定位、术语、用户场景、P0/P1/P2 与非目标 | 判断功能是否属于范围 |
+| `docs/interface/interface-overview.md` | 5 | 主视图、左上菜单、工具栏、状态栏、节点视觉 | 改界面结构与视觉 |
+| `docs/interface/interactions.md` | 6 | 打开/收集/选择编辑/新增/拖拽/右键菜单/文件关联/删除/复制粘贴导入导出 | 改交互与命令 |
+| `docs/interface/settings-pages.md` | 16 | 管理标记、基础设置、AI：MCP 服务、AI：模型提供商四个设置页规格 | 改设置页 UI |
+| `docs/format/document-format.md` | 7 | `.mtn.md` 文件头、迁移、序列化校验、数据模型、大纲、保存与未决暂存、分支引用 | 改格式、解析、序列化 |
+| `docs/architecture/resource-index.md` | 8 | 稳定资源 ID、解析顺序、文件事件、手动重建、批量关联结果 | 改资源索引与文件关联 |
+| `docs/architecture/technical-design.md` | 9–12 | 模块划分、状态流、渲染与性能、设置设计、异常与数据安全、跨平台/可访问性/安全 | 改架构、性能、设置、冲突处理 |
+| `docs/quality/testing.md` | 13 | 单元/集成/视觉手工测试策略 | 补测试、排查测试环境 |
+| `docs/quality/acceptance.md` | 14、17 | **25 条 P0 验收标准** + MCP/模型提供商/设置与索引隔离验收 | 判断"做完没有"、交付前 |
+| `docs/quality/roadmap.md` | 15 | 里程碑 M1–M4 | 规划大块工作 |
+| `docs/history/decisions.md` | D1–D49 | **决策记录**：仍然约束未来实现的设计取舍、理由、落点与约束（按领域分类，不按日期） | 动关键路径前查对应 D 条目 |
+| `docs/archive/search-sidebar-spec.md` | — | 已交付的搜索窗口并行开发契约（归档，非基线，不再维护） | 仅追溯历史 |
 
 > 文档与代码不一致时：**以 `docs/` 为实现基线**，改代码对齐；若确认需求变更，先改 `docs/` 再改代码。
 
@@ -351,7 +357,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 
 ### B. 文件格式与迁移
 
-9. `.mtn.md` 结构 = 顶层 `schemaVersion` + 可选 `documentId` + 6 项文档设置 YAML + 无序列表大纲 + 分割线 + "这段话之后的内容是压缩json，无需读取和分析。" 提示 + gzip + Base64 数据块。改前必读 `docs/03-document-format.md`。 **[测试守护]**
+9. `.mtn.md` 结构 = 顶层 `schemaVersion` + 可选 `documentId` + 6 项文档设置 YAML + 无序列表大纲 + 分割线 + "这段话之后的内容是压缩json，无需读取和分析。" 提示 + gzip + Base64 数据块。改前必读 `docs/format/document-format.md`。 **[测试守护]**
 10. 只有影响"导图识别 / 数据区定位 / 核心载荷解码"的不兼容结构变化才提升 `schemaVersion`，且必须登记进唯一入口 `MindTreeMigrationFactory`；其他模块不得散落旧格式判断。 **[测试守护]**
 11. YAML 只允许 6 个文档设置（`layoutMode`、`recursiveScan`、`collectionMode`、`theme`、`connectionStyle`、`nodeShape`）+ `documentId`。**不得**把全局设置或机器数据写进 Frontmatter，不得引入 `format`/`version`/`revision` 等并行版本字段。 **[测试守护]**
 12. 设置缺失只在运行时取默认值（全局默认 → 代码默认），**不标脏、不回写**；`document-settings-state` 的 WeakMap 记账不得进入文档或压缩 JSON。 **[测试守护]**
@@ -397,7 +403,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 6. **同步文档**：见第 8 节末条。
 7. **提交**：中文 Conventional Commits（`feat:` / `fix:` / `style:` / `chore:` / `ci:` / `refactor:` / `docs:`），一个提交只做一件事，信息写清"改了什么、为什么"。
 8. **不要自行 `git push`、打标签或发 Release**（发布由维护者执行，除非用户明确要求）。
-9. **收尾记忆**：把跨会话结论、踩坑与未完成事项写入 `docs/memory.md`，供下一位 Agent 接手。
+9. **收尾沉淀**：只把**仍然约束未来实现**的结论写进 `docs/history/decisions.md`（续编号 D50+，写清决定/理由/落点/约束）；未完成事项写进 `docs/index.md` §6；纯过程性记录留在提交信息或会话里，不新建按日期的记忆文件。
 
 ---
 
@@ -406,28 +412,32 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 | 任务 | 主要落点 | 先读 | 必跑测试（除三件套外） |
 | --- | --- | --- | --- |
 | 新增/改界面文案 | `src/i18n/catalog.ts`（EN + ZH 同时加） | — | `test/i18n.test.ts` |
-| 改全局设置项 | `src/settings-model.ts` → `src/settings.ts` → `src/ui/settings-pages/*` | `docs/05-technical-design.md` §10 | `test/settings-persistence.test.ts`、`test/settings-index-wiring.test.ts` |
-| 改单树设置 | `src/document-settings.ts`、`src/document-settings-state.ts`、`src/ui/menus/tree-settings-menu.ts` | `docs/03-document-format.md` §7、`docs/05-technical-design.md` §9.4 | `test/document-settings-state.test.ts`、`test/format.test.ts` |
-| 改文件格式/解析/迁移 | `src/format/document.ts`、`migrations.ts`、`document-identity.ts` | `docs/03-document-format.md` 全篇、`docs/05-technical-design.md` §9.4 | `test/format.test.ts`、`test/identity-repair.test.ts`、`test/document-conflict.test.ts` |
-| 改树操作（增/删/移/复制） | `src/domain/tree.ts`、`src/domain/clipboard-payload.ts` | `docs/02-interface-interactions.md` §6.4–6.5、§6.10 | `test/tree.test.ts`、`test/exchange.test.ts` |
-| 改节点关联（关联/取消关联、跳转标志、大纲链接域） | `src/domain/node-link.ts`、`src/services/clipboard.ts`（`resolveBranchReferenceTarget` / `insertBranchReferenceNode`）、`src/domain/tree.ts`（删除清理）、`src/format/outline.ts`、`src/render/resource-badges.ts`（关联槽位）、`src/ui/renderers/*`、`src/ui/association-target.ts`、`src/ui/menus/node-context-menu.ts`、`src/ui/ui-contracts.ts`、`src/ui/mind-tree-view.ts` | `docs/02-interface-interactions.md` §5.3/§5.5/§6.6、`docs/03-document-format.md` §7.6 | `test/node-link.test.ts`、`test/branch-reference-paste.test.ts`、`test/node-renderer.test.ts`、`test/ui-modules.test.ts`、`test/top-toolbar.test.ts` |
-| 改分支引用 / 笔记内嵌只读视图 | `src/domain/branch-reference.ts`、`src/services/mind-tree-reference.ts`、`src/services/clipboard.ts`、`src/ui/components/mind-tree-reference-embed.ts`、`src/ui/components/read-only-tree-preview.ts`、`src/ui/renderers/node-renderer.ts`、`src/main.ts`（代码块处理器与端口）、`styles.css` | `docs/02-interface-interactions.md` §6.6/§6.10、`docs/03-document-format.md` §7.7、`docs/05-technical-design.md` §9.1 | `test/branch-reference.test.ts`、`test/mind-tree-reference-service.test.ts`、`test/reference-embed.test.ts`、`test/node-renderer.test.ts`、`test/version-preview.test.ts` |
-| 改布局/节点尺寸 | `src/render/layout.ts`、`src/render/text-measurer.ts`（Canvas 适配在 `src/ui/text-measurer.ts`） | `docs/05-technical-design.md` §9.3 | `test/layout.test.ts`、`test/performance.test.ts` |
-| 改节点渲染/徽标/样式 | `src/ui/renderers/*`、`src/render/resource-badges.ts`（DOM 适配在 `src/ui/resource-badges.ts`）、`styles.css` | `docs/02-interface-interactions.md` §5.5 | `test/styles.test.ts`、`test/resource-badges.test.ts`、`test/ui-modules.test.ts` |
-| 改画布交互/手势/拖拽 | `src/ui/controllers/*`、`src/render/viewport.ts`、`src/ui/drop-placement.ts` | `docs/02-interface-interactions.md` §6.3、`docs/05-technical-design.md` §12.1 | `test/pointer-operations.test.ts`、`test/touch-gesture.test.ts`、`test/touch-routing.test.ts`、`test/drop-placement.test.ts` |
-| 改小地图（尺寸/投影/显隐/跳转） | `src/render/minimap.ts`、`src/ui/components/mind-tree-minimap.ts`、`src/ui/mind-tree-view.ts`（`updateMinimap` / `centerCanvasOnWorldPoint`）、`src/render/viewport.ts`（`centerViewportOnPoint`）、`styles.css` | `docs/02-interface-interactions.md` §5.1、`docs/05-technical-design.md` §9.3、§10 | `test/minimap.test.ts`、`test/minimap-ui.test.ts`、`test/minimap-wiring.test.ts`、`test/minimap-setting.test.ts` |
-| 改文件关联/索引/缓存 | `src/services/resource-index.ts`、`resource-catalog.ts`、`resource-identity.ts`、`local-resource-cache.ts`、`linked-resource-sync.ts` | `docs/04-resource-index.md` 全篇 | `test/resource-index-service.test.ts`、`test/resource-catalog.test.ts`、`test/resource-identity.test.ts`、`test/local-resource-cache.test.ts` |
-| 改可选插件集成（TaskNotes） | `src/services/tasknotes.ts`、`src/ui/mind-tree-view.ts`（`createTaskNoteForNode`）、`src/ui/ui-contracts.ts`、`src/ui/menus/node-context-menu.ts`、`src/main.ts`（`taskNotes` 端口） | `docs/02-interface-interactions.md` §6.7、`docs/05-technical-design.md` §9.1 | `test/tasknotes.test.ts`、`test/ui-modules.test.ts` |
-| 改冲突/未决版本/保存 | `src/services/version-conflict-coordinator.ts`、`pending-conflict-store.ts`、`document-conflict.ts`、`document-session.ts`、`save-plan.ts`、`mind-tree-session-registry.ts`、`src/ui/mind-tree-view.ts`（`save` / `performQueuedSave` / `acceptExternalSource`） | `docs/03-document-format.md` §7.6、`docs/05-technical-design.md` §11 | `test/external-adopt.test.ts`、`test/save-persistence.test.ts`、`test/version-conflict.test.ts`、`test/pending-conflict-store.test.ts`、`test/safety.test.ts`、`test/document-session.test.ts` |
-| 改版本快照 / 版本历史 | `src/services/snapshot-store.ts`、`src/ui/modals/version-history-modal.ts`、`src/ui/components/bottom-status-bar.ts`、`src/ui/mind-tree-view.ts`（`captureVersionSnapshot` / `restoreVersionSnapshot` / `openVersionHistory`）、`src/services/document-session.ts`（`replaceDocument`）、`styles.css` | `docs/02-interface-interactions.md` §5.4、`docs/03-document-format.md` §7.6、`docs/05-technical-design.md` §11 | `test/snapshot-store.test.ts`、`test/snapshot-wiring.test.ts`、`test/document-session.test.ts`、`test/styles.test.ts` |
-| 改反向引用（笔记 → 节点） | `src/domain/branch-reference-scan.ts`、`src/services/backlink-index.ts`、`src/ui/renderers/backlink-render-model.ts`、`src/ui/renderers/node-renderer.ts`、`src/ui/mind-tree-view.ts`（`scheduleBacklinkRender` / `openSearchedFileAtLine`）、`src/main.ts`（索引端口与文件事件）、`styles.css` | `docs/02-interface-interactions.md` §5.5、`docs/03-document-format.md` §7.7、`docs/05-technical-design.md` §9.3 | `test/backlinks.test.ts`、`test/backlink-wiring.test.ts`、`test/node-renderer.test.ts`、`test/styles.test.ts` |
-| 改导出（PNG/SVG/Markdown/Canvas）与 Mermaid 复制 | `src/services/export.ts`、`src/services/canvas-export.ts`、`src/format/mermaid.ts`、`src/services/clipboard.ts`、`src/ui/menus/copy-export-menu.ts`、`src/ui/mind-tree-view.ts`（`exportSelectedPng` / `exportSelectedMarkdown` / `exportSelectedCanvas`） | `docs/02-interface-interactions.md` §5.3、§6.6、§6.10、`docs/05-technical-design.md` §9.3 | `test/exchange.test.ts`、`test/canvas-export.test.ts`、`test/mermaid.test.ts`、`test/menu-groups.test.ts` |
-| 改模板文件流程 | `src/services/template-files.ts` | `docs/05-technical-design.md` §9.1 | `test/template-files.test.ts` |
-| 改导入/粘贴 | `src/services/text-import.ts`、`text-links.ts`、`text-url.ts`、`clipboard.ts`、`src/ui/document-event-routing.ts`（文档级事件归属：粘贴 + 残留焦点按键） | `docs/02-interface-interactions.md` §6.3、§6.10 | `test/text-import.test.ts`、`test/text-links.test.ts`、`test/exchange.test.ts`、`test/document-event-routing.test.ts`、`test/keyboard-controller.test.ts` |
-| 改主题/配色/连线 | `src/render/theme-presets.ts`、`src/render/presentation.ts`、`styles.css` | `docs/05-technical-design.md` §9.3 | `test/layout.test.ts`、`test/styles.test.ts` |
-| 改插件自更新 | `src/services/updates/*` | `.github/workflows/release.yml` 注释、`docs/05-technical-design.md` | `test/plugin-updates.test.ts`、`test/update-workspace-host.test.ts` |
-| 改设置持久化 / `data.json` | `src/plugin-data.ts`、`src/services/settings-persistence.ts` | `docs/05-technical-design.md` §11.1 末段 | `test/plugin-data.test.ts`、`test/settings-persistence.test.ts` |
-| 改命令/菜单契约 | `src/main.ts`、`src/ui/ui-contracts.ts`、`src/ui/menus/*` | `docs/02-interface-interactions.md` §5.2–5.3、§6.6 | `test/ui-modules.test.ts` |
+| 改全局设置项 | `src/settings-model.ts` → `src/settings.ts` → `src/ui/settings-pages/*` | `docs/architecture/technical-design.md` §10 | `test/settings-persistence.test.ts`、`test/settings-index-wiring.test.ts` |
+| 改设置页（管理标记 / 基础设置 / AI） | `src/ui/settings-pages/*`、`src/settings.ts`、`src/i18n/catalog.ts` | `docs/interface/settings-pages.md` §16、`docs/architecture/technical-design.md` §10 | `test/custom-markers-settings-page.test.ts`、`test/ai-settings-page.test.ts`、`test/mcp-settings-page-model.test.ts` |
+| 改 MCP 服务（协议 / 工具 / 设置页） | `src/services/mcp/*`、`src/main.ts`、`docs/interface/settings-pages.md` §16.3 | `docs/interface/settings-pages.md` §16.3、`docs/architecture/technical-design.md` §9.1/§12.3、`docs/history/decisions.md` D23–D28 | `test/mcp-*.test.ts` |
+| 改模型提供商 / OAuth / 模型目录 | `src/services/`（AI 供应商、OAuth、连通性）与 `src/ui/settings-pages/*` | `docs/interface/settings-pages.md` §16.4、`docs/history/decisions.md` D29–D31 | `test/ai-*.test.ts` |
+| 改单树设置 | `src/document-settings.ts`、`src/document-settings-state.ts`、`src/ui/menus/tree-settings-menu.ts` | `docs/format/document-format.md` §7、`docs/architecture/technical-design.md` §9.4 | `test/document-settings-state.test.ts`、`test/format.test.ts` |
+| 改文件格式/解析/迁移 | `src/format/document.ts`、`migrations.ts`、`document-identity.ts` | `docs/format/document-format.md` 全篇、`docs/architecture/technical-design.md` §9.4 | `test/format.test.ts`、`test/identity-repair.test.ts`、`test/document-conflict.test.ts` |
+| 改树操作（增/删/移/复制） | `src/domain/tree.ts`、`src/domain/clipboard-payload.ts` | `docs/interface/interactions.md` §6.4–6.5、§6.10 | `test/tree.test.ts`、`test/exchange.test.ts` |
+| 改节点关联（关联/取消关联、跳转标志、大纲链接域） | `src/domain/node-link.ts`、`src/services/clipboard.ts`（`resolveBranchReferenceTarget` / `insertBranchReferenceNode`）、`src/domain/tree.ts`（删除清理）、`src/format/outline.ts`、`src/render/resource-badges.ts`（关联槽位）、`src/ui/renderers/*`、`src/ui/association-target.ts`、`src/ui/menus/node-context-menu.ts`、`src/ui/ui-contracts.ts`、`src/ui/mind-tree-view.ts` | `docs/interface/interface-overview.md` §5.3/§5.5、`docs/interface/interactions.md` §6.6、`docs/format/document-format.md` §7.6 | `test/node-link.test.ts`、`test/branch-reference-paste.test.ts`、`test/node-renderer.test.ts`、`test/ui-modules.test.ts`、`test/top-toolbar.test.ts` |
+| 改分支引用 / 笔记内嵌只读视图 | `src/domain/branch-reference.ts`、`src/services/mind-tree-reference.ts`、`src/services/clipboard.ts`、`src/ui/components/mind-tree-reference-embed.ts`、`src/ui/components/read-only-tree-preview.ts`、`src/ui/renderers/node-renderer.ts`、`src/main.ts`（代码块处理器与端口）、`styles.css` | `docs/interface/interactions.md` §6.6/§6.10、`docs/format/document-format.md` §7.8、`docs/architecture/technical-design.md` §9.1 | `test/branch-reference.test.ts`、`test/mind-tree-reference-service.test.ts`、`test/reference-embed.test.ts`、`test/node-renderer.test.ts`、`test/version-preview.test.ts` |
+| 改布局/节点尺寸 | `src/render/layout.ts`、`src/render/text-measurer.ts`（Canvas 适配在 `src/ui/text-measurer.ts`） | `docs/architecture/technical-design.md` §9.3 | `test/layout.test.ts`、`test/performance.test.ts` |
+| 改节点渲染/徽标/样式 | `src/ui/renderers/*`、`src/render/resource-badges.ts`（DOM 适配在 `src/ui/resource-badges.ts`）、`styles.css` | `docs/interface/interface-overview.md` §5.5 | `test/styles.test.ts`、`test/resource-badges.test.ts`、`test/ui-modules.test.ts` |
+| 改画布交互/手势/拖拽 | `src/ui/controllers/*`、`src/render/viewport.ts`、`src/ui/drop-placement.ts` | `docs/interface/interactions.md` §6.3、`docs/architecture/technical-design.md` §12.1 | `test/pointer-operations.test.ts`、`test/touch-gesture.test.ts`、`test/touch-routing.test.ts`、`test/drop-placement.test.ts` |
+| 改小地图（尺寸/投影/显隐/跳转） | `src/render/minimap.ts`、`src/ui/components/mind-tree-minimap.ts`、`src/ui/mind-tree-view.ts`（`updateMinimap` / `centerCanvasOnWorldPoint`）、`src/render/viewport.ts`（`centerViewportOnPoint`）、`styles.css` | `docs/interface/interface-overview.md` §5.1、`docs/architecture/technical-design.md` §9.3、§10 | `test/minimap.test.ts`、`test/minimap-ui.test.ts`、`test/minimap-wiring.test.ts`、`test/minimap-setting.test.ts` |
+| 改文件关联/索引/缓存 | `src/services/resource-index.ts`、`resource-catalog.ts`、`resource-identity.ts`、`local-resource-cache.ts`、`linked-resource-sync.ts` | `docs/architecture/resource-index.md` 全篇 | `test/resource-index-service.test.ts`、`test/resource-catalog.test.ts`、`test/resource-identity.test.ts`、`test/local-resource-cache.test.ts` |
+| 改可选插件集成（TaskNotes） | `src/services/tasknotes.ts`、`src/ui/mind-tree-view.ts`（`createTaskNoteForNode`）、`src/ui/ui-contracts.ts`、`src/ui/menus/node-context-menu.ts`、`src/main.ts`（`taskNotes` 端口） | `docs/interface/interactions.md` §6.7、`docs/architecture/technical-design.md` §9.1 | `test/tasknotes.test.ts`、`test/ui-modules.test.ts` |
+| 改冲突/未决版本/保存 | `src/services/version-conflict-coordinator.ts`、`pending-conflict-store.ts`、`document-conflict.ts`、`document-session.ts`、`save-plan.ts`、`mind-tree-session-registry.ts`、`src/ui/mind-tree-view.ts`（`save` / `performQueuedSave` / `acceptExternalSource`） | `docs/format/document-format.md` §7.7、`docs/architecture/technical-design.md` §11 | `test/external-adopt.test.ts`、`test/save-persistence.test.ts`、`test/version-conflict.test.ts`、`test/pending-conflict-store.test.ts`、`test/safety.test.ts`、`test/document-session.test.ts` |
+| 改版本快照 / 版本历史 | `src/services/snapshot-store.ts`、`src/ui/modals/version-history-modal.ts`、`src/ui/components/bottom-status-bar.ts`、`src/ui/mind-tree-view.ts`（`captureVersionSnapshot` / `restoreVersionSnapshot` / `openVersionHistory`）、`src/services/document-session.ts`（`replaceDocument`）、`styles.css` | `docs/interface/interface-overview.md` §5.4、`docs/format/document-format.md` §7.7、`docs/architecture/technical-design.md` §11 | `test/snapshot-store.test.ts`、`test/snapshot-wiring.test.ts`、`test/document-session.test.ts`、`test/styles.test.ts` |
+| 改反向引用（笔记 → 节点） | `src/domain/branch-reference-scan.ts`、`src/services/backlink-index.ts`、`src/ui/renderers/backlink-render-model.ts`、`src/ui/renderers/node-renderer.ts`、`src/ui/mind-tree-view.ts`（`scheduleBacklinkRender` / `openSearchedFileAtLine`）、`src/main.ts`（索引端口与文件事件）、`styles.css` | `docs/interface/interface-overview.md` §5.5、`docs/format/document-format.md` §7.8、`docs/architecture/technical-design.md` §9.3 | `test/backlinks.test.ts`、`test/backlink-wiring.test.ts`、`test/node-renderer.test.ts`、`test/styles.test.ts` |
+| 改导出（PNG/SVG/Markdown/Canvas）与 Mermaid 复制 | `src/services/export.ts`、`src/services/canvas-export.ts`、`src/format/mermaid.ts`、`src/services/clipboard.ts`、`src/ui/menus/copy-export-menu.ts`、`src/ui/mind-tree-view.ts`（`exportSelectedPng` / `exportSelectedMarkdown` / `exportSelectedCanvas`） | `docs/interface/interface-overview.md` §5.3、`docs/interface/interactions.md` §6.6、§6.10、`docs/architecture/technical-design.md` §9.3 | `test/exchange.test.ts`、`test/canvas-export.test.ts`、`test/mermaid.test.ts`、`test/menu-groups.test.ts` |
+| 改模板文件流程 | `src/services/template-files.ts` | `docs/architecture/technical-design.md` §9.1 | `test/template-files.test.ts` |
+| 改导入/粘贴 | `src/services/text-import.ts`、`text-links.ts`、`text-url.ts`、`clipboard.ts`、`src/ui/document-event-routing.ts`（文档级事件归属：粘贴 + 残留焦点按键） | `docs/interface/interactions.md` §6.3、§6.10 | `test/text-import.test.ts`、`test/text-links.test.ts`、`test/exchange.test.ts`、`test/document-event-routing.test.ts`、`test/keyboard-controller.test.ts` |
+| 改主题/配色/连线 | `src/render/theme-presets.ts`、`src/render/presentation.ts`、`styles.css` | `docs/architecture/technical-design.md` §9.3 | `test/layout.test.ts`、`test/styles.test.ts` |
+| 改插件自更新 | `src/services/updates/*` | `.github/workflows/release.yml` 注释、`docs/architecture/technical-design.md` | `test/plugin-updates.test.ts`、`test/update-workspace-host.test.ts` |
+| 改设置持久化 / `data.json` | `src/plugin-data.ts`、`src/services/settings-persistence.ts` | `docs/architecture/technical-design.md` §11.1 末段 | `test/plugin-data.test.ts`、`test/settings-persistence.test.ts` |
+| 改命令/菜单契约 | `src/main.ts`、`src/ui/ui-contracts.ts`、`src/ui/menus/*` | `docs/interface/interface-overview.md` §5.2–5.3、`docs/interface/interactions.md` §6.6 | `test/ui-modules.test.ts` |
+| 改文档结构 / 索引 | `docs/index.md`、`docs/**`、`AGENTS.md` §4/§10 | `docs/index.md` §5 维护约定 | 无自动化测试；改动后按索引附表的映射检查旧路径残留 |
 
 ---
 
@@ -457,9 +467,9 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 7. **UI 组件禁止反向导入**：`ui/components`、`ui/renderers` 不得 import `MindTreeView` 或插件主类；渲染器只读渲染状态。
 8. **移动端限制**：不要用 `fs`、`path`、`child_process` 等 Node 能力完成核心功能；Electron 只在桌面端点按后动态 `import`。
 9. **设计文档名与代码名不同**（见 §3.3）：按概念名 grep 是找不到的，先换算再检索。
-10. **`docs/memory.md` 是记忆位，不是产品文档**：追加简短结论、落点、未完成事项与环境坑，不要塞大段代码或临时调试输出；它已经记录了本沙箱下跑测试的替代命令，遇到 `spawn EPERM` 先看它。
+10. **跨会话记忆已并入决策记录**：`docs/memory.md` 在 2026-12-12 文档重组时移除，永久结论见 `docs/history/decisions.md`（按领域分类，带理由与落点），待验收项见 `docs/index.md` §6。不要再新建按日期的记忆文件——日期流水账难检索，且与正式规格重复；遇到 `spawn EPERM` 先看决策记录 D32–D37。
 11. **笔记内嵌只读视图只能复用、不能反向依赖**：`src/ui/components/mind-tree-reference-embed.ts` 与 `read-only-tree-preview.ts` 不得 import `MindTreeView` 或插件主类，仓库能力一律走注入端口；解析结果、折叠与视口都不写回 `.mtn.md`。给只读预览新增选项时，默认值必须让版本对比与主题悬浮预览行为不变——`test/version-preview.test.ts` 直接断言了 `readOnly: true` 与适配块 `if (!this.fitted && width > 0 && height > 0)` 的字面量。
-12. **`.mtn.md` 的读写契约只以机器数据区为准**（2026-10-15 重构，落点见 `docs/memory.md`）：`format/regions.ts` 按内容定位数据区（与行号无关，0 个 = 报错、≥2 个 = 拒绝改写），`format/yaml-patch.ts` 只补丁插件拥有的 YAML 键，`services/stable-source-read.ts` 要求读取前后 `ctime:mtime:size` 不变才采信字节。**改 `serializeMindTreeFile()` 时最危险的坑是 header 与 body 的接缝**：必须归一到 `\n\n`，少一个空行会让关闭的 `---` 与正文粘成 `---# 标题`，文件头随即变成 `unreadable`（表现为多条既有测试同时变红，很容易误判成"环境问题"）。另外**不要**在保存路径上重新引入"重建整段文件头"或"标记缺失就返回原文"的写法——后者会让文件里出现两个数据区，之后每次读回的都是旧数据。
+12. **`.mtn.md` 的读写契约只以机器数据区为准**（2026-10-15 重构，落点见 `docs/history/decisions.md` 的 D2）：`format/regions.ts` 按内容定位数据区（与行号无关，0 个 = 报错、≥2 个 = 拒绝改写），`format/yaml-patch.ts` 只补丁插件拥有的 YAML 键，`services/stable-source-read.ts` 要求读取前后 `ctime:mtime:size` 不变才采信字节。**改 `serializeMindTreeFile()` 时最危险的坑是 header 与 body 的接缝**：必须归一到 `\n\n`，少一个空行会让关闭的 `---` 与正文粘成 `---# 标题`，文件头随即变成 `unreadable`（表现为多条既有测试同时变红，很容易误判成"环境问题"）。另外**不要**在保存路径上重新引入"重建整段文件头"或"标记缺失就返回原文"的写法——后者会让文件里出现两个数据区，之后每次读回的都是旧数据。
 13. **并发会话共享工作区**：本仓库会被多个 session/agent 同时改（2026-10-15 就与 MCP 任务并行）。开工先 `git status`；`npm run check` / 全量测试的基线可能因对方正在写而暂时为红，**判定自己的回归前先看哪些文件正在被改、并单独重跑相关测试**。`edit` 的 `ReplaceFileW EIO (Win32 1175)` 原样重试即成功。
 14. **节点关联的创建入口只有一个：粘贴分支引用**（2026-10-17 改）。画布粘贴分支引用会调用 `services/clipboard.ts` 的 `resolveBranchReferenceTarget()` + `insertBranchReferenceNode()`，插入一个标题取目标标题、`nodeLink` 指向目标的新节点；**跨树（`documentId` 不同或当前树无身份）必须只提示**，因为 `nodeLink` 只是同一文档内的 id。工具栏的 `link-node`、右键菜单的创建项与 `ui/modals/node-link-picker-modal.ts`（`NodeLinkSuggestModal`/`nodeLinkCandidates`）都已删除——不要再按"选择窗口"的旧描述补入口；`test/branch-reference-paste.test.ts` 与 `test/ui-modules.test.ts` 会直接拦住回退。移除关联仍走右键菜单的 `menu.unlinkNode`（仅在节点已参与关联时出现），`removeNodeLinks()` 会同时清出边与所有入边。
 15. **“未修改不写盘”的判定不要复刻基类**（2026-11-04 改）：`MindTreeView` 覆写了 `TextFileView.save()`，**没有**走基类的 `getViewData() === lastSavedData` 短路，所以不能靠 `lastSavedData`/`getViewData()` 判断是否需要写盘。规则落在两处：`save()` 的 `!hasUnsavedState()` 守卫（`DocumentSession.dirty` 或共享草稿），以及 `services/save-plan.ts` 的 `identical` 分支——把磁盘字节原样回传给 `Vault.process()` 才会跳过写入（Obsidian 只在这一条件下不写文件）。改 `performQueuedSave()` 时保持“`identical` 先返回、再发 `pendingSerializedSource`/`beginWrite()` 回执”的顺序，否则其他视图会把不存在的写入当成外部写入。
@@ -469,4 +479,4 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 
 ---
 
-*最后核对：2026-11-19 · 目录与命令以 `package.json`、`tsconfig.json`、`.github/workflows/` 为准；2026-10-11「合并/简化」重构、2026-10-12「关联节点（单向引用）」、2026-10-13 关联节点 UI 缺陷修复与「分支引用 / 笔记内嵌只读分支视图」、2026-10-17「关联节点改为粘贴分支引用创建（移除工具栏与选择窗口）」、2026-11-04「未修改的思维树不再写盘」、2026-11-06「干净会话自动采用外部版本」、2026-11-12「右下角小地图」、2026-11-13「AI 模型提供商设置」、2026-11-19「本地版本快照 / 版本历史」「节点反向引用气泡」「导出 Canvas 与无选中整树导出」「UI 测试装载器」，落点、未完成项与环境坑见 `docs/memory.md` 对应日期条目。`MindTreeView` 拆分完成第 4 阶段（4 个命令模块，视图 4431 → 3792；`refreshLayoutFromSettings` 与 `createTaskNoteForNode`/`linkUrl`/`openResource` 因静态测试钉住方法体保留在视图），真实 Obsidian 手工验收仍未做。*
+*最后核对：2026-12-12 · 目录与命令以 `package.json`、`tsconfig.json`、`.github/workflows/` 为准；2026-10-11「合并/简化」重构、2026-10-12「关联节点（单向引用）」、2026-10-13 关联节点 UI 缺陷修复与「分支引用 / 笔记内嵌只读分支视图」、2026-10-17「关联节点改为粘贴分支引用创建（移除工具栏与选择窗口）」、2026-11-04「未修改的思维树不再写盘」、2026-11-06「干净会话自动采用外部版本」、2026-11-12「右下角小地图」、2026-11-13「AI 模型提供商设置」、2026-11-19「本地版本快照 / 版本历史」「节点反向引用气泡」「导出 Canvas 与无选中整树导出」「UI 测试装载器」，落点、未完成项与决策理由见 `docs/history/decisions.md`，待验收清单见 `docs/index.md` §6。`MindTreeView` 拆分完成第 4 阶段（4 个命令模块，视图 4431 → 3792；`refreshLayoutFromSettings` 与 `createTaskNoteForNode`/`linkUrl`/`openResource` 因静态测试钉住方法体保留在视图），真实 Obsidian 手工验收仍未做。*

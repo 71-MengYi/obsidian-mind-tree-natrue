@@ -19,7 +19,7 @@ export interface MenuGroup {
  * fly-out keeps the parent menu open, mobile slides the child in, and native
  * desktop menus build a native submenu. `MenuItem.setSubmenu()` is not part of
  * the published `obsidian` typings, so it is reached through a narrow structural
- * view; `docs/memory.md` records the probe and the flat fallback below.
+ * view; `docs/history/decisions.md` (D17) records the probe and the flat fallback below.
  */
 export function attachSubmenu(item: MenuItem): Menu | undefined {
   const candidate = item as unknown as { setSubmenu?: () => Menu };
