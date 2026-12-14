@@ -17,8 +17,6 @@ import { DEFAULT_NODE_WRAP_WIDTH } from "./render/layout";
 
 /** Persisted cross-tree preferences, kept free of Obsidian UI dependencies. */
 export interface MindTreeSettings {
-  /** Explicit opt-in; checks never install code without a user click. */
-  autoCheckUpdates: boolean;
   templateFolder: string;
   newNoteFolder: string;
   newNoteDefaultContent: string;
@@ -89,7 +87,6 @@ export const DEFAULT_MCP_PORT = 27321;
 export const MCP_PORT_FALLBACK_ATTEMPTS = 10;
 
 export const DEFAULT_SETTINGS: MindTreeSettings = {
-  autoCheckUpdates: false,
   templateFolder: "",
   newNoteFolder: "",
   newNoteDefaultContent: "",

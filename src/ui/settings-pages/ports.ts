@@ -1,7 +1,6 @@
 import type { App } from "obsidian";
 import type { MindTreeSettings } from "../../settings-model";
 import type { ResourceIndexProgress, ResourceIndexReport } from "../../services/resource-catalog";
-import type { UpdateState } from "../../services/updates/update-coordinator";
 import type { McpEndpointState, McpPageState } from "../../services/mcp/settings-page-model";
 import type { AiSettingsPagePort } from "../../services/ai/contracts";
 
@@ -13,11 +12,6 @@ export interface SettingsPagePort {
   readonly save: () => Promise<void>;
   readonly refreshOpenLayouts: () => void;
   readonly rebuildResourceIndex: (progress?: (value: ResourceIndexProgress) => void) => Promise<ResourceIndexReport>;
-  readonly updates: {
-    check(): Promise<void>;
-    showAvailable(): void;
-    subscribe(listener: (state: UpdateState) => void): () => void;
-  };
   readonly mcp: McpSettingsPagePort;
   readonly ai: AiSettingsPagePort;
 }

@@ -369,11 +369,6 @@ function fixture(options: HarnessOptions = {}): Harness {
     save: async () => { calls.push("save"); },
     refreshOpenLayouts: () => { calls.push("refresh"); },
     rebuildResourceIndex: async () => assert.fail("the AI page never rebuilds the file index"),
-    updates: {
-      check: async () => assert.fail("the AI page never checks for updates"),
-      showAvailable: () => assert.fail("the AI page never opens the update dialog"),
-      subscribe: () => () => undefined
-    },
     mcp: {
       state: () => state,
       setEnabled: async (value) => {

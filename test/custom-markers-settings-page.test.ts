@@ -252,12 +252,7 @@ function fixture(options: { readonly markers?: readonly CustomMarkerDefinition[]
     },
     rebuildResourceIndex: async () => assert.fail("the marker page never rebuilds the file index"),
     mcp: unsupportedMcpSettingsPort(),
-    ai: unsupportedAiSettingsPort(),
-    updates: {
-      check: async () => assert.fail("the marker page never checks for updates"),
-      showAvailable: () => assert.fail("the marker page never opens the update dialog"),
-      subscribe: () => () => undefined
-    }
+    ai: unsupportedAiSettingsPort()
   };
   const page = new Page(root, port);
   assert.equal(page.element, root, "the page must expose the panel it filled");

@@ -13,8 +13,8 @@ name: Release
 # startup_failure（run 里没有任何 job）。如果你把设置放宽为允许 GitHub 官方 action，
 # 本工作流也照常工作。
 #
-# 为什么校验规则这么严：插件内置更新器（src/services/updates/release-client.ts）和 BRAT 都固定
-# 读取 releases/latest，并要求
+# 为什么校验规则这么严：BRAT 与 Obsidian 社区目录都读取最新正式 Release，
+# 并要求
 #   1. 该 release 不是草稿、不是预发布（否则 releases/latest 会跳过它）；
 #   2. tag 名严格是 X.Y.Z，且与 manifest.json 里的 version 完全一致（不接受 v 前缀、后缀）；
 #   3. main.js、manifest.json、styles.css 三个资产各恰好出现一次，且带 sha256 digest。
@@ -77,7 +77,7 @@ jobs:
           set -euo pipefail
           tag="$RELEASE_TAG"
           if [[ ! "$tag" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::标签 '$tag' 不是 X.Y.Z 形式。插件更新器只接受严格三段版本号，不能带 v 前缀或 -beta 之类的后缀。"
+            echo "::error::标签 '$tag' 不是 X.Y.Z 形式。发布流程只接受严格三段版本号，不能带 v 前缀或 -beta 之类的后缀。"
             exit 1
           fi
           version="$(node --input-type=commonjs -p "require('./manifest.json').version")"
@@ -114,7 +114,7 @@ jobs:
           done
           # 构建出来的是不是真的插件包（防止把占位文件发出去）。
           grep -q 'mind-tree-nature' main.js
-          # 与 release-client.ts 的 UPDATE_LIMITS 保持一致。
+          # 与 .github/scripts/verify-release.mjs 的 LIMITS 保持一致。
           test "$(stat -c%s manifest.json)" -le 65536
           test "$(stat -c%s main.js)" -le 10485760
           test "$(stat -c%s styles.css)" -le 2097152
@@ -149,12 +149,12 @@ jobs:
           fi
           # 三个资产都传完了，才让这个版本对外可见。
           gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false
-          # 显式标记为 Latest（插件读的就是 releases/latest）。
+          # 显式标记为 Latest（BRAT 读的就是 releases/latest）。
           gh release edit "$tag" -R "$GITHUB_REPOSITORY" --latest \
             || echo "::warning::未能显式标记为 Latest，请到 Releases 页面确认该版本显示为 Latest。"
           gh release view "$tag" -R "$GITHUB_REPOSITORY"
 
-      - name: Verify published release（按插件更新器的规则自检）
+      - name: Verify published release（按发布规则自检）
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .release-tools/verify-release.mjs "$RELEASE_TAG"

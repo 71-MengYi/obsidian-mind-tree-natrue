@@ -85,11 +85,6 @@ export class MindTreeSettingTab extends PluginSettingTab {
       save: () => this.plugin.saveSettings(),
       refreshOpenLayouts: () => this.plugin.refreshOpenMindTreeLayouts(),
       rebuildResourceIndex: (progress?: (value: ResourceIndexProgress) => void) => this.plugin.rebuildResourceIndex(progress),
-      updates: {
-        check: () => this.plugin.updates.check(),
-        showAvailable: () => this.plugin.showAvailableUpdate(),
-        subscribe: (listener) => this.plugin.updates.subscribe(listener)
-      },
       mcp: this.plugin.mcpSettings(),
       ai: this.plugin.aiSettings()
     };

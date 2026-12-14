@@ -47,10 +47,10 @@
 | `npm run build` | 生产构建 `main.js` | 需要产物 / 发布前 |
 | `npm run dev` | esbuild watch（调试用） | 本地调试 |
 | `node .github/scripts/check-runs.mjs` | 查 GitHub Actions 运行状态与最新 Release（无需登录） | 排查 CI/发布 |
-| `node .github/scripts/verify-release.mjs <tag>` | 按插件更新器规则自检线上 Release 资产 | 发布后 |
+| `node .github/scripts/verify-release.mjs <tag>` | 自检线上 Release 资产（三文件齐全、大小与摘要） | 发布后 |
 | `node scripts/bump-version.mjs <patch\|minor\|major\|X.Y.Z>` | 提升 `manifest.json` 版本并写入 `versions.json` | 决定发布时（见 §6） |
 
-> 沙箱基线：全量 **1293 pass / 0 fail**（118 个测试文件），无“必然失败”文件；UI 隔离测试已改用 `test/helpers/module-loader.ts` 装载真实 TS 源码，不再依赖 esbuild `buildSync`。官方 `npm test`（`tsx`）仍需提权，因为 tsx/esbuild 要 spawn 子进程走管道；受限沙箱用装载器直接跑 `node:test` 即可。可复现命令与原因见 `docs/history/decisions.md` 的 D32–D37。
+> 沙箱基线：全量 **1246 pass / 0 fail**（115 个测试文件），无“必然失败”文件；UI 隔离测试已改用 `test/helpers/module-loader.ts` 装载真实 TS 源码，不再依赖 esbuild `buildSync`。官方 `npm test`（`tsx`）仍需提权，因为 tsx/esbuild 要 spawn 子进程走管道；受限沙箱用装载器直接跑 `node:test` 即可。可复现命令与原因见 `docs/history/decisions.md` 的 D32–D37。
 
 ---
 
@@ -59,8 +59,8 @@
 ```
 mind-tree-nature/
 ├── AGENTS.md                   ← 本文件：Agent 规则与索引
-├── src/                        源码（201 个 .ts，唯一的开发区域）
-├── test/                       单元测试（118 个 *.test.ts + test/helpers/ 2 个）
+├── src/                        源码（192 个 .ts，唯一的开发区域）
+├── test/                       单元测试（115 个 *.test.ts + test/helpers/ 2 个）
 ├── docs/                       产品与技术基线（入口 docs/index.md；按 rules/product/interface/format/architecture/quality/history/archive 分层，见第 4 节）
 ├── assets/                     README 用图片（mind-tree-nature-header.png）
 ├── .github/
@@ -100,14 +100,14 @@ src/
 ├── format/      (9)  .mtn.md 格式：document.ts、outline.ts、mermaid.ts（分支 → Mermaid mindmap 代码块）、migrations.ts、document-identity.ts、resource-id.ts、node-title.ts、regions.ts（数据区/大纲区定位，内容索引、与行号无关）、yaml-patch.ts（只补丁插件拥有的 YAML 键，注释与键序逐字节保留）
 ├── i18n/        (2)  catalog.ts（EN 真源 + ZH）、index.ts（t()）
 ├── render/      (10) ★ 中性渲染层（零 ui、零 services、零 Obsidian）：layout、text-measurer(纯)、resource-badges(纯)、image-nodes(纯)、presentation、theme-presets、viewport、minimap(纯投影)、color、inline-math
-├── services/   (31)  会话/冲突/资源/模板/导出/设置持久化/分支引用解析/版本快照（`snapshot-store.ts`）/MCP 审批暂存（`pending-review-store.ts`）/反向引用索引（`backlink-index.ts`）/Canvas 导出（`canvas-export.ts`）/稳定读取（`stable-source-read.ts`）/保存计划（`save-plan.ts`）等；updates/ 另有 7 个自更新文件，mcp/ 另有 MCP 协议与宿主接线，ai/ 另有模型提供商预设/校验/OAuth/连通性测试
+├── services/   (24 根文件 + mcp/ + ai/)  会话/冲突/资源/模板/导出/设置持久化/分支引用解析/版本快照（`snapshot-store.ts`）/MCP 审批暂存（`pending-review-store.ts`）/反向引用索引（`backlink-index.ts`）/Canvas 导出（`canvas-export.ts`）/稳定读取（`stable-source-read.ts`）/保存计划（`save-plan.ts`）等；mcp/ 是 MCP 协议与宿主接线，ai/ 是模型提供商预设/校验/OAuth/连通性测试
 └── ui/         (21)  视图与全部 DOM/SVG：
     ├── components/     (16) view-shell（含 StatusIndicator）、canvas-shell、工具栏、状态栏、审批底栏（review-bar）、预览、笔记内嵌分支视图、小地图、ui-object 基类
     ├── controllers/    (13) 画布交互、键盘、拖拽、触摸手势、剪贴板、搜索、图片缩放、键盘避让…
     ├── renderers/       (5) node-renderer、connection-renderer、node-render-model、backlink-render-model
     ├── menus/           (10) 节点右键菜单、树设置菜单、工具栏菜单、快捷键帮助、主题预览、复制/导出菜单描述、审批子树菜单、嵌套菜单能力探测
-    ├── modals/         (15) 新建/删除/移动/导入/文件建议/更新提示、版本历史等对话框（节点关联选择窗口已删除）
-    ├── settings-pages/ (10) 基础设置、思维导图、主题笔记、插件更新分区、管理标记
+    ├── modals/         (14) 新建/删除/移动/导入/文件建议、版本历史等对话框（节点关联选择窗口已删除）
+    ├── settings-pages/ (9) 基础设置、思维导图、主题笔记、管理标记
     ├── view-ops/        (4) 视图命令层：复制/导出/剪切（exchange-ops）、节点结构/删除（node-ops）、资源关联/移动/标题同步（resource-ops）、设置写入（settings-ops）
     └── search/          (3) 搜索核心（search-core）、右侧搜索面板、搜索载荷
 ```
@@ -123,7 +123,7 @@ src/main.ts            插件编排：注册视图 / 命令 / 设置页 / 文件
     ↓
 src/ui/                DOM 与 SVG；唯一可以碰 Obsidian View 的一层
     ↓
-src/services/          会话、冲突、资源索引、模板、更新、导出、持久化
+src/services/          会话、冲突、资源索引、模板、导出、持久化
     ↓
 src/render/            ★ 中性渲染层：布局/测量/徽标/主题/色槽/视口/颜色/行内公式（零 ui、零 Obsidian）
     ↓
@@ -142,7 +142,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 
 | 名称 | 文件 | 职责 |
 | --- | --- | --- |
-| `MindTreeNaturePlugin` | `src/main.ts` | 注册视图/命令/设置页/文件事件，持有各服务，编排冲突清理与更新流程 |
+| `MindTreeNaturePlugin` | `src/main.ts` | 注册视图/命令/设置页/文件事件，持有各服务，编排冲突清理与后台任务 |
 | `MindTreeView` | `src/ui/mind-tree-view.ts` | 视图中枢（3792 行）：把文档会话映射为界面状态、派发命名操作；复制/导出/剪切、节点结构/删除、资源关联、设置写入命令层已拆到 `ui/view-ops/{exchange,node,resource,settings}-ops.ts`，视图只留薄包装。**改动前先读它调用的组件/控制器，不要在它里面新增独立逻辑** |
 | `MindTreeViewShell` / `CanvasShell` / `ViewMenuBar` / `TopToolbar` / `BottomStatusBar` / `StatusIndicator` | `src/ui/components/*` | 视图外壳、画布宿主、左上菜单栏、顶部工具栏、左下状态栏、状态提示层 |
 | `DisposableUiObject` / `DisposerBag` | `src/ui/components/ui-object.ts` | 所有 UI 对象的幂等销毁基类；新增 UI 模块必须接入 |
@@ -208,7 +208,6 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 | `TreeSnapshotStore` | `snapshot-store.ts` | 保存成功后的本地版本快照：只经注入的仓库适配器读写库根 `.mind-tree-nature-data/snapshots/`，按 `documentId`（无身份时按路径哈希）分目录；逐字节去重、每树 30 份、单份 8 MiB、损坏跳过；捕获串行且失败只记日志，绝不影响保存 |
 | `BacklinkIndexService` / `createBacklinkRenderModel` | `backlink-index.ts` / `ui/renderers/backlink-render-model.ts` | 反向引用索引与投影：只读扫描普通 Markdown 笔记的 `mind-tree-ref` 块，按 `mtime + size` 缓存、每 tick 25 文件、单文件 2 MiB、≤64 块；纯函数把引用列表投影为 ≤5 个圆点 + `+N` + 胶囊行；不写回笔记、不发网络请求 |
 | `buildCanvasFile` / `createCanvasPathCandidates` | `canvas-export.ts` | Canvas 导出纯函数：用与 PNG 相同的 `layoutTree` 几何生成 JSON Canvas `text` 节点与父子边（48 px 边距、展开折叠、按布局选连接边）；候选路径 `<标题>.canvas` / `-2` / `-3`，写盘由视图完成 |
-| `ReleaseClient` / `UpdateCoordinator` / `UpdateStore` / `WorkspaceUpdateHost` | `updates/*.ts` | 插件自更新：校验、事务安装、回滚、重启 |
 
 **格式与领域（`src/format/`、`src/domain/`）**
 
@@ -286,7 +285,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 
 ## 5. 测试结构
 
-- 位置：`test/*.test.ts`（**平铺**，118 个文件，1293 个用例）+ `test/helpers/`（2 个：`module-loader.ts`、`pending-conflict-io.ts`）。**沙箱基线 = 1293 pass / 0 fail**，没有“必然失败”文件；官方 `npm test`（`tsx`）在受限沙箱仍需提权，因为 tsx/esbuild 要 spawn 子进程走管道。`test/mcp-http-transport.test.ts` 使用真实 `node:http`，端口占用抖动时单独重跑该文件。
+- 位置：`test/*.test.ts`（**平铺**，115 个文件，1246 个用例）+ `test/helpers/`（2 个：`module-loader.ts`、`pending-conflict-io.ts`）。**沙箱基线 = 1246 pass / 0 fail**，没有“必然失败”文件；官方 `npm test`（`tsx`）在受限沙箱仍需提权，因为 tsx/esbuild 要 spawn 子进程走管道。`test/mcp-http-transport.test.ts` 使用真实 `node:http`，端口占用抖动时单独重跑该文件。
 - 框架：`node:test` + `node:assert/strict`，官方由 `tsx` 运行；所有文件在**同一进程**（`--test-isolation=none`），全局状态泄漏会互相污染。
 - **UI 隔离测试用 `test/helpers/module-loader.ts` 的 `loadModule()`，不再依赖 esbuild**：用法是 `const { X } = loadModule<{ X: ... }>("src/ui/xxx.ts", { obsidian: stub, globals: { console, setTimeout, Event, CSS } })`；每次调用在私有 VM realm 中装载真实 TypeScript 源码，`obsidian` 边界与假全局由测试显式注入（不会隐式继承宿主全局）。TypeScript 7 的原生编译器没有 `transpileModule`，装载器回退为一次性 `tsc` emit 到仓库内忽略目录 `.mtn-test-build/`，stdio 走文件而非管道。**`loadModule()` 与取出的符号必须放在第一个 `test()` 注册之前**——Node 24 的 `--test-isolation=none` 会吞掉注册之后发生的顶层异常，导致该文件后续用例被静默跳过（`test/theme-menu-hover.test.ts` 曾因此从 18 条缩成 7 条）。
 - 命名：多数与源文件同名（`src/format/document.ts` ↔ `test/format.test.ts`）；少数按主题聚合（`exchange.test.ts` 覆盖导入导出与剪贴板、`safety.test.ts` 覆盖数据安全、`identity-repair.test.ts` 覆盖身份恢复）。
@@ -323,7 +322,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 
 **构建**：`esbuild.config.mjs` 以 `src/main.ts` 为入口打包为 CJS（target es2018、treeShaking），`external` 包含 `obsidian`、`electron`、`@codemirror/*`、`@lezer/*`。产物 `main.js` 与根目录 `manifest.json`、`styles.css` 一起构成插件包。
 
-**体积上限**（`.github/workflows/release.yml` 与 `src/services/updates/release-client.ts` 的 `UPDATE_LIMITS` 保持一致，改一处必须同步另一处）：
+**体积上限**（`.github/workflows/release.yml` 与 `.github/scripts/verify-release.mjs` 的 `LIMITS` 保持一致，改一处必须同步另一处）：
 
 | 文件 | 上限 |
 | --- | --- |
@@ -334,7 +333,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 **CI**（`.github/workflows/ci.yml`，push 与 PR 都跑）：`npm ci` → `npm run check` → `npm run build` → 校验三个文件存在且非空。
 ⚠ 工作流**不使用任何外部 action**（仓库 Actions 策略只允许本仓库自己的 action，用 `actions/checkout` 会导致 `startup_failure`）；只能用 runner 预装的 git/node/npm/gh/curl。
 
-**发布**（`.github/workflows/release.yml`）：推 `X.Y.Z` 标签触发 → 校验标签严格等于 `manifest.json` 的 `version`（不接受 `v` 前缀或后缀）→ 构建 → **先建 draft、传完三个资产、再发布并标 Latest** → 跑 `.github/scripts/verify-release.mjs` 自检。插件内置更新器与 BRAT 都读 `releases/latest`，所以草稿/预发布资产不全会让用户拿不到更新。`versions.json` 记录 `版本 → Obsidian 最低版本`，提交社区目录时补齐。
+**发布**（`.github/workflows/release.yml`）：推 `X.Y.Z` 标签触发 → 校验标签严格等于 `manifest.json` 的 `version`（不接受 `v` 前缀或后缀）→ 构建 → **先建 draft、传完三个资产、再发布并标 Latest** → 跑 `.github/scripts/verify-release.mjs` 自检。BRAT 与社区目录都读最新正式 Release，所以草稿/预发布资产不全会让用户拿不到更新。`versions.json` 记录 `版本 → Obsidian 最低版本`，提交社区目录时补齐。
 
 **版本号与发布提交**：版本号属于「发布事件」，不属于某个功能提交。平时的 `feat` / `fix` / `docs` 提交**不要**碰 `manifest.json`；决定发布时才 `node scripts/bump-version.mjs <patch|minor|major|X.Y.Z>`（只改 `manifest.json` 的 `version`，按新在前写入 `versions.json`），然后提交成一个独立的 `chore(release): X.Y.Z`，再打同名标签推送。**不要**用 `git commit --amend` 把版本号塞回上一个提交（已 push 的提交要 force-push，且标签可能落在 amend 前的提交上导致 Preflight 失败），也**不要**用 `npm version`（它会改 `package.json` 并自动建提交和标签，`manifest.json` 不会同步）。
 
@@ -374,7 +373,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 ### D. 平台与隐私
 
 19. 移动端必须可用：核心读写不得依赖 Node.js 专属 API；Electron/shell 只能在桌面端点按后延迟加载。 **[测试守护]**
-20. 默认不发起网络请求、不上传库内容/文件名/URL；唯一例外是用户主动开启的插件更新器。 **[产品基线]**
+20. 默认不发起网络请求、不上传库内容/文件名/URL；联网只发生在用户显式配置并触发的功能（AI 供应商、MCP、OAuth）。 **[产品基线]**
 21. 路径统一用 vault 相对 `/` 风格，比较时按平台处理大小写；节点标题、Markdown、SVG 导出必须转义。 **[测试守护]**
 22. 日志不得记录笔记正文；调试日志默认关闭。 **[产品基线]**
 
@@ -384,7 +383,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 
 - **TypeScript strict + `noUncheckedIndexedAccess`**：数组/索引访问要么判空、要么用 `!` 并确保不变量；**不要用 `as any`、`@ts-ignore` 让 check 变绿**。
 - **命名**：文件与目录 `kebab-case`；领域类型/函数 `MindTree*`；UI 用 `*Controller` / `*Renderer` / `*Modal` / `*Menu` / `*Page`；纯函数动词开头。一个文件一个主类或一组紧密相关的纯函数；`index.ts` 只做转发 barrel。
-- **依赖注入优先**：外部世界（vault、storage、shell、时钟、窗口）通过 ports 接口注入，便于纯数据测试（例：`DefaultAppShell`、`SettingsPagePort`、`LocalStoragePort`、`MindTreeOpenPorts`、`ReleaseClient` 的注入端口）。
+- **依赖注入优先**：外部世界（vault、storage、shell、时钟、窗口）通过 ports 接口注入，便于纯数据测试（例：`DefaultAppShell`、`SettingsPagePort`、`LocalStoragePort`、`MindTreeOpenPorts`、`AiHttpPort`）。
 - **语言**：代码注释用**英文**并解释"为什么"；测试名用英文描述行为；`docs/`、README、提交信息用**中文**。
 - **导入**：相对路径（无路径别名），测试从 `../src/xxx` 导入。
 - **样式**：全部写在根 `styles.css`，类名带 `mtn-` 前缀，使用 Obsidian CSS 变量适配浅色/深色/高对比；不写内联样式，不做全局选择器污染宿主。
@@ -434,7 +433,6 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 | 改模板文件流程 | `src/services/template-files.ts` | `docs/architecture/technical-design.md` §9.1 | `test/template-files.test.ts` |
 | 改导入/粘贴 | `src/services/text-import.ts`、`text-links.ts`、`text-url.ts`、`clipboard.ts`、`src/ui/document-event-routing.ts`（文档级事件归属：粘贴 + 残留焦点按键） | `docs/interface/interactions.md` §6.3、§6.10 | `test/text-import.test.ts`、`test/text-links.test.ts`、`test/exchange.test.ts`、`test/document-event-routing.test.ts`、`test/keyboard-controller.test.ts` |
 | 改主题/配色/连线 | `src/render/theme-presets.ts`、`src/render/presentation.ts`、`styles.css` | `docs/architecture/technical-design.md` §9.3 | `test/layout.test.ts`、`test/styles.test.ts` |
-| 改插件自更新 | `src/services/updates/*` | `.github/workflows/release.yml` 注释、`docs/architecture/technical-design.md` | `test/plugin-updates.test.ts`、`test/update-workspace-host.test.ts` |
 | 改设置持久化 / `data.json` | `src/plugin-data.ts`、`src/services/settings-persistence.ts` | `docs/architecture/technical-design.md` §11.1 末段 | `test/plugin-data.test.ts`、`test/settings-persistence.test.ts` |
 | 改命令/菜单契约 | `src/main.ts`、`src/ui/ui-contracts.ts`、`src/ui/menus/*` | `docs/interface/interface-overview.md` §5.2–5.3、`docs/interface/interactions.md` §6.6 | `test/ui-modules.test.ts` |
 | 改文档结构 / 索引 | `docs/index.md`、`docs/**`、`AGENTS.md` §4/§10 | `docs/index.md` §5 维护约定 | 无自动化测试；改动后按索引附表的映射检查旧路径残留 |

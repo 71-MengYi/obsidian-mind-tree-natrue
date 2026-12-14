@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * 发布后自检：用与插件内置更新器（src/services/updates/release-client.ts）完全相同的规则
- * 校验线上 Release 的资产；客户端保存、替换和重新加载仍需单独验证。
+ * 发布后自检：校验线上 Release 的资产（三文件齐全、大小上限、sha256 摘要）；客户端
+ * 保存、替换和重新加载仍需单独验证。
  *
  * 用法（在仓库根目录）：
  *   node .github/scripts/verify-release.mjs 1.1.1

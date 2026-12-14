@@ -56,9 +56,13 @@ If you use [BRAT](https://github.com/TfTHacker/obsidian42-brat), add this reposi
 
 ### Updates
 
-A built-in updater lives under **Settings → Mind Tree Nature → Basic settings → Plugin updates**. You can check manually or opt in to a check on startup.
+The plugin does not update itself. How you update depends on how you installed it:
 
-An update replaces only the three program files (`main.js`, `manifest.json`, `styles.css`), verifying their size and SHA-256 before anything is swapped. It **never touches your notes or `data.json`**, and if verification fails, nothing is replaced at all.
+- **Manual install**: download the latest `main.js`, `manifest.json`, and `styles.css` from [Releases](https://github.com/71-MengYi/obsidian-mind-tree-natrue/releases/latest), replace the files in `.obsidian/plugins/mind-tree-nature/`, and restart Obsidian.
+- **BRAT**: check for and install updates from BRAT.
+- **Community plugins directory** (once listed): update from Obsidian's Community plugins settings.
+
+An update replaces only those three program files and **never touches your notes or `data.json`**.
 
 ## Quick start
 
@@ -191,7 +195,7 @@ After the MCP server section, **Settings → Mind Tree Nature → AI** adds a **
 
 - Mind trees use top-level YAML `documentId`, `schemaVersion`, `layoutMode`, `recursiveScan`, `collectionMode`, `theme`, and `nodeShape` properties followed by a Markdown outline. Lossless gzip-compressed JSON is stored after the outline and an explicit instruction telling AI tools to ignore it; settings are not duplicated in that payload. A new mind tree writes no setting property: absent settings use the global defaults from Settings → Mind map at runtime, and a property is written into that file only after you choose it in the tree's own settings menu.
 - Version history lives in the vault-root dot folder `.mind-tree-nature-data/snapshots/`: it is not part of `.mtn.md`, never enters `.obsidian` or `data.json`, and changes no file format, `schemaVersion` or YAML. Each tree keeps up to 30 versions and one version is capped at 8 MiB; we recommend excluding that folder in your sync tool so history does not travel with your notes. Reverse references only read ordinary Markdown notes, are never written back to any file, and make no network requests.
-- The plugin sends no telemetry and uploads no vault content. Network requests happen only on your explicit action: the local MCP server is off by default, desktop-only and bound to `127.0.0.1`; clicking **Test** on a model sends one minimal request to that provider's configured endpoint; clicking **Fetch model catalog** queries that provider's model-list endpoint once; clicking OAuth **Connect** contacts the matching sign-in endpoint. Beyond that, the plugin contacts GitHub only when you explicitly ask it to check for updates.
+- The plugin sends no telemetry and uploads no vault content. Network requests happen only on your explicit action: the local MCP server is off by default, desktop-only and bound to `127.0.0.1`; clicking **Test** on a model sends one minimal request to that provider's configured endpoint; clicking **Fetch model catalog** queries that provider's model-list endpoint once; clicking OAuth **Connect** contacts the matching sign-in endpoint. Beyond that, the plugin makes no network requests.
 - Model-provider **API keys and model definitions** are stored in the plugin's `data.json` (in plain text, alongside the rest of the plugin data); **OAuth tokens** live in device-local storage and never enter `data.json`. Treat `data.json` and any key inside it as sensitive: do not commit it to a public repository or share it with others.
 - Web links are stored but never fetched in the background.
 - All UI text ships as Simplified Chinese and English i18n resources and follows your Obsidian language.
