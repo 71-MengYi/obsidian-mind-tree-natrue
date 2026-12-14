@@ -101,7 +101,7 @@ export function estimateFallbackTextWidth(value: string, style: NodeTextStyle): 
     if (/\s/u.test(character)) width += style.fontSize * 0.36;
     else if (character === "1") width += style.fontSize * 0.4;
     else if (/^[0-9]$/u.test(character)) width += style.fontSize * 0.62;
-    else if (/^[\x00-\x7F]$/u.test(character)) {
+    else if (character.charCodeAt(0) <= 0x7f) {
       width += style.fontSize * (/[A-ZMWmw@#%]/u.test(character) ? 0.72 : 0.56);
     } else width += style.fontSize;
   }

@@ -343,7 +343,7 @@ export class PendingReviewStore {
       ...(snapshot.candidate.documentId ? { documentId: snapshot.candidate.documentId } : {}),
       baselineHash: snapshot.baselineHash,
       candidateSource,
-      decisions: snapshot.decisions as StoredPendingReview["decisions"]
+      decisions: snapshot.decisions
     };
     const raw = JSON.stringify(stored);
     if (utf8ByteLength(raw) > MAX_PENDING_REVIEW_SOURCE_BYTES) {

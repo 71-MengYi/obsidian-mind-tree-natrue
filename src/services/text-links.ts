@@ -79,7 +79,7 @@ function resolveTextLink(span: TextLinkSpan): ResolvedTextLink | undefined {
   // Wiki syntax never converts a URL-like filename/alias into a web node. URI
   // schemes, network paths and control characters are not vault-relative files.
   if (!decoded || /^[a-z][a-z0-9+.-]*:/i.test(decoded)
-    || /^(?:\/\/|\\\\)/.test(decoded) || /[\u0000-\u001f\u007f]/.test(decoded)) return undefined;
+    || /^(?:\/\/|\\\\)/.test(decoded) || /[\p{Cc}]/u.test(decoded)) return undefined;
   const filePath = decoded.split("#", 1)[0]?.trim();
   if (!filePath) return undefined;
   return {

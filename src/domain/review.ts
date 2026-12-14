@@ -136,8 +136,8 @@ export function collectReviewItems(
   baseline: Readonly<MindTreeDocument>,
   candidate: Readonly<MindTreeDocument>
 ): ReviewItem[] {
-  const baselineIndex = getDocumentTreeIndex(baseline as MindTreeDocument);
-  const candidateIndex = getDocumentTreeIndex(candidate as MindTreeDocument);
+  const baselineIndex = getDocumentTreeIndex(baseline);
+  const candidateIndex = getDocumentTreeIndex(candidate);
   const baselineIds = new Set(baselineIndex.preorderIds);
   const candidateIds = new Set(candidateIndex.preorderIds);
   const items: ReviewItem[] = [];
@@ -168,8 +168,8 @@ export function collectReviewItems(
     if (!before || !after) return;
     const beforeParent = baselineIndex.parentById.get(id) ?? null;
     const afterParent = candidateIndex.parentById.get(id) ?? null;
-    const beforeKey = `${contentKey(before)}@${positionKey(baseline as MindTreeDocument, baselineIndex, id)}`;
-    const afterKey = `${contentKey(after)}@${positionKey(candidate as MindTreeDocument, candidateIndex, id)}`;
+    const beforeKey = `${contentKey(before)}@${positionKey(baseline, baselineIndex, id)}`;
+    const afterKey = `${contentKey(after)}@${positionKey(candidate, candidateIndex, id)}`;
     if (beforeKey === afterKey) return;
     // A promoted child is a consequence of deleting its parent, not a second
     // change: `delete_node` promotes every child, and flagging each one would
@@ -273,12 +273,12 @@ export function decideReview(
   // A stale node id (the diff changed between render and click) must not crash
   // the view; the caller simply sees no state change.
   if (targets.length === 0) {
-    return { candidate: candidate as MindTreeDocument, decisions };
+    return { candidate: candidate, decisions };
   }
   const nextDecisions: Record<NodeId, ReviewDecisionRecord> = { ...decisions };
   let nextCandidate = candidate as MindTreeDocument;
   if (decision === "rejected") {
-    nextCandidate = cloneDocument(candidate as MindTreeDocument);
+    nextCandidate = cloneDocument(candidate);
     // Deepest first: rejecting a parent may restore a subtree that already
     // contains the children, and a child rejection then becomes a no-op.
     for (const item of [...targets].sort((left, right) => depthOf(baseline, candidate, right.id) - depthOf(baseline, candidate, left.id))) {
@@ -298,8 +298,8 @@ function depthOf(
   nodeId: NodeId
 ): number {
   return candidate.nodes[nodeId]
-    ? getDocumentTreeIndex(candidate as MindTreeDocument).depthById.get(nodeId) ?? 0
-    : getDocumentTreeIndex(baseline as MindTreeDocument).depthById.get(nodeId) ?? 0;
+    ? getDocumentTreeIndex(candidate).depthById.get(nodeId) ?? 0
+    : getDocumentTreeIndex(baseline).depthById.get(nodeId) ?? 0;
 }
 
 function rejectOne(
@@ -334,7 +334,7 @@ function rejectAddedSubtree(
   nodeId: NodeId
 ): void {
   if (!document.nodes[nodeId] || nodeId === document.rootId) return;
-  const baselineIndex = getDocumentTreeIndex(baseline as MindTreeDocument);
+  const baselineIndex = getDocumentTreeIndex(baseline);
   const baselineIds = new Set(baselineIndex.preorderIds);
   const affected = collectBranchIds(document, nodeId);
   const currentIndex = getDocumentTreeIndex(document);
@@ -361,7 +361,7 @@ function rejectAddedSubtree(
     const parent = (parentId && document.nodes[parentId]) || document.nodes[document.rootId];
     if (!parent || parent.id === id) continue;
     const position = Math.min(
-      siblingPosition(baseline as MindTreeDocument, baselineIndex.parentById.get(id) ?? null, id),
+      siblingPosition(baseline, baselineIndex.parentById.get(id) ?? null, id),
       parent.childIds.length
     );
     parent.childIds.splice(position, 0, id);
@@ -412,13 +412,13 @@ function restoreRemovedSubtree(
     else detachFromParent(document, childId);
     if (document.nodes[childId]) restored.childIds.push(childId);
   }
-  const baselineIndex = getDocumentTreeIndex(baseline as MindTreeDocument);
+  const baselineIndex = getDocumentTreeIndex(baseline);
   const baselineParentId = baselineIndex.parentById.get(nodeId) ?? null;
   const parent = (baselineParentId && document.nodes[baselineParentId]) || document.nodes[document.rootId];
   if (!parent || parent.id === nodeId) return;
   if (!parent.childIds.includes(nodeId)) {
     const index = Math.min(
-      siblingPosition(baseline as MindTreeDocument, baselineParentId, nodeId),
+      siblingPosition(baseline, baselineParentId, nodeId),
       parent.childIds.length
     );
     parent.childIds.splice(index, 0, nodeId);
@@ -449,14 +449,14 @@ function restoreModifiedNode(
     invalidateDocumentTreeIndex(document);
     return;
   }
-  const baselineIndex = getDocumentTreeIndex(baseline as MindTreeDocument);
+  const baselineIndex = getDocumentTreeIndex(baseline);
   const baselineParentId = baselineIndex.parentById.get(nodeId);
   const currentParentId = getDocumentTreeIndex(document).parentById.get(nodeId);
   if (baselineParentId && baselineParentId !== currentParentId && document.nodes[baselineParentId]) {
     detachFromParent(document, nodeId);
-    const parent = document.nodes[baselineParentId]!;
+    const parent = document.nodes[baselineParentId];
     const index = Math.min(
-      siblingPosition(baseline as MindTreeDocument, baselineParentId, nodeId),
+      siblingPosition(baseline, baselineParentId, nodeId),
       parent.childIds.length
     );
     parent.childIds.splice(index, 0, nodeId);
@@ -472,7 +472,7 @@ export function buildReviewPresentation(
 ): ReviewPresentation {
   const items = collectReviewItems(baseline, candidate);
   const itemById = new Map(items.map((item) => [item.id, item]));
-  const document = cloneDocument(candidate as MindTreeDocument);
+  const document = cloneDocument(candidate);
   const realIdByNodeId = new Map<NodeId, NodeId>();
   const visualByNodeId = new Map<NodeId, ReviewNodeVisual>();
   const preferredByRealId = new Map<NodeId, NodeId>();
@@ -491,7 +491,7 @@ export function buildReviewPresentation(
     }
   }
 
-  const baselineIndex = getDocumentTreeIndex(baseline as MindTreeDocument);
+  const baselineIndex = getDocumentTreeIndex(baseline);
   const topLevelGhosts = items.filter((item) => {
     if (item.kind === "removed") {
       const parentId = baselineIndex.parentById.get(item.id);
@@ -513,7 +513,7 @@ export function buildReviewPresentation(
     const realNodeId = item.kind === "modified" ? item.id : undefined;
     const index = realNodeId && parent.childIds.includes(realNodeId)
       ? parent.childIds.indexOf(realNodeId)
-      : Math.min(siblingPosition(baseline as MindTreeDocument, baselineParentId, item.id), parent.childIds.length);
+      : Math.min(siblingPosition(baseline, baselineParentId, item.id), parent.childIds.length);
     if (!parent.childIds.includes(ghostId)) parent.childIds.splice(index, 0, ghostId);
     if (!preferredByRealId.has(item.id)) preferredByRealId.set(item.id, ghostId);
   }

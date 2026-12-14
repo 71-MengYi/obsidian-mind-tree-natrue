@@ -149,7 +149,7 @@ export class CanvasInteractionController {
     }
     const primary = lastIntersectedId
       ?? (gesture.primaryBeforeMarquee && next.has(gesture.primaryBeforeMarquee)
-        ? gesture.primaryBeforeMarquee : next.values().next().value as NodeId | undefined);
+        ? gesture.primaryBeforeMarquee : next.values().next().value);
     this.actions.replaceSelection(next, primary);
   }
 }

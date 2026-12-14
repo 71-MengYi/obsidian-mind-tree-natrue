@@ -81,7 +81,7 @@ export class ReviewBar extends DisposableUiObject {
     const glyph = button.createSpan("mtn-review-button-icon");
     setIcon(glyph, icon);
     button.createSpan({ cls: "mtn-review-button-label", text: label });
-    this.listen(button, "click", action as EventListener);
+    this.listen(button, "click", action);
     return button;
   }
 
@@ -97,7 +97,7 @@ export class ReviewBar extends DisposableUiObject {
       attr: { type: "button", "aria-label": label }
     });
     setIcon(button, icon);
-    this.listen(button, "click", action as EventListener);
+    this.listen(button, "click", action);
     return button;
   }
 }

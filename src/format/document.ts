@@ -373,7 +373,7 @@ function documentToMachineData(document: MindTreeDocument): Record<string, unkno
  * rules used by encodeCompressedPayload().
  */
 export function mindTreeMachineDataFingerprint(document: Readonly<MindTreeDocument>): string {
-  const machineData = documentToMachineData(document as MindTreeDocument);
+  const machineData = documentToMachineData(document);
   delete machineData["documentId"];
   return canonicalJson(machineData);
 }

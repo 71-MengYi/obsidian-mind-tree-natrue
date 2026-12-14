@@ -254,7 +254,8 @@ function responseSuffix(response: AiHttpResponse): string {
 }
 
 function secondsToMs(value: unknown, fallbackMs: number): number {
-  const seconds = typeof value === "number" ? value : Number.parseFloat(String(value ?? ""));
+  const seconds = typeof value === "number" ? value
+    : typeof value === "string" ? Number.parseFloat(value) : Number.NaN;
   if (!Number.isFinite(seconds) || seconds <= 0) return fallbackMs;
   return Math.min(Math.max(Math.round(seconds), 1), 3600) * 1000;
 }
@@ -317,7 +318,7 @@ function extractChatGPTAccountId(accessToken: string, idToken?: string): string 
 
     const organizations = claims["organizations"];
     if (Array.isArray(organizations)) {
-      const first = organizations[0];
+      const first: unknown = organizations[0];
       if (first !== null && typeof first === "object") {
         const id = textValue((first as Record<string, unknown>)["id"]);
         if (id) return id;
@@ -393,12 +394,7 @@ function withTimeout<T>(
 type NodeRequire = (specifier: string) => unknown;
 
 function desktopRequire(): NodeRequire {
-  const globalRequire = (globalThis as { require?: NodeRequire }).require;
-  if (typeof globalRequire === "function") return globalRequire;
-  const indirect = Function(
-    'return typeof require === "function" ? require : undefined'
-  )() as NodeRequire | undefined;
-  if (typeof indirect === "function") return indirect;
+  if (typeof require === "function") return require;
   throw new AiOAuthError(
     "unsupported",
     "Node.js modules are unavailable in this Obsidian runtime."

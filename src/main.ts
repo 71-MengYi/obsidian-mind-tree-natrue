@@ -145,7 +145,7 @@ export default class MindTreeNaturePlugin extends Plugin {
     await this.loadSettings();
     await this.ensureSyncedMcpToken();
     this.resourceCache = new LocalResourceCache(this.manifest.id, {
-      load: (key) => this.app.loadLocalStorage(key),
+      load: (key) => this.app.loadLocalStorage(key) as unknown,
       save: (key, value) => this.app.saveLocalStorage(key, value)
     }, (error) => {
       console.error("Mind Tree Nature: device-local cache unavailable", error);
@@ -511,8 +511,8 @@ export default class MindTreeNaturePlugin extends Plugin {
     // Mobile never listens; it receives the token through plugin-data sync and
     // must not mint a competing value.
     if (Platform.isMobile) return;
-    const local = this.app.loadLocalStorage(mcpServerRecordKey(this.manifest.id));
-    const legacy = this.app.loadLocalStorage(legacyMcpServerRecordKey(this.manifest.id));
+    const local: unknown = this.app.loadLocalStorage(mcpServerRecordKey(this.manifest.id));
+    const legacy: unknown = this.app.loadLocalStorage(legacyMcpServerRecordKey(this.manifest.id));
     const token = resolveSyncedMcpToken(this.settings.mcpToken, [local, legacy]) ?? crypto.randomUUID();
     if (this.settings.mcpToken === token) return;
     this.settings.mcpToken = token;
@@ -780,8 +780,7 @@ export default class MindTreeNaturePlugin extends Plugin {
   }
 
   private registerDirectOpenRouting(): void {
-    const plugin = this;
-    this.openCoordinator = new MindTreeOpenCoordinator({
+    const coordinator = new MindTreeOpenCoordinator<WorkspaceLeaf>({
       findExisting: (path, requested) => {
         let match: WorkspaceLeaf | undefined;
         this.app.workspace.iterateAllLeaves((leaf) => {
@@ -800,11 +799,12 @@ export default class MindTreeNaturePlugin extends Plugin {
           && canonicalTreePath(this.getLeafFilePath(requested) ?? "") === path)) requested.detach();
       }
     });
+    this.openCoordinator = coordinator;
     this.register(around(WorkspaceLeaf.prototype, {
       openFile(next: WorkspaceLeaf["openFile"]) {
         return function (this: WorkspaceLeaf, file: TFile, ...rest: Parameters<WorkspaceLeaf["openFile"]> extends [TFile, ...infer R] ? R : never) {
           if (!isMindTreePath(file.path)) return next.apply(this, [file, ...rest]);
-          return plugin.openCoordinator.open(file.path, this, () => next.apply(this, [file, ...rest]), rest[0]?.active !== false, true)
+          return coordinator.open(file.path, this, () => next.apply(this, [file, ...rest]), rest[0]?.active !== false, true)
             .then(() => undefined);
         };
       },
@@ -817,8 +817,8 @@ export default class MindTreeNaturePlugin extends Plugin {
           const routed = routeMindTreeViewState(viewState);
           const path = routed.state?.["file"];
           if (routed.type !== MIND_TREE_VIEW_TYPE || typeof path !== "string"
-            || plugin.openCoordinator.consumeNestedRoute(path, this)) return next.apply(this, [routed, ...rest]);
-          return plugin.openCoordinator.open(path, this, () => next.apply(this, [routed, ...rest]), routed.active === true)
+            || coordinator.consumeNestedRoute(path, this)) return next.apply(this, [routed, ...rest]);
+          return coordinator.open(path, this, () => next.apply(this, [routed, ...rest]), routed.active === true)
             .then(() => undefined);
         };
       }
@@ -1047,7 +1047,7 @@ export default class MindTreeNaturePlugin extends Plugin {
     const storage: McpServerStorage = {
       // The ports and access tokens are per device and never synced: one
       // device's token must not unlock another device's endpoint.
-      load: (key) => this.app.loadLocalStorage(key),
+      load: (key) => this.app.loadLocalStorage(key) as unknown,
       save: (key, value) => this.app.saveLocalStorage(key, value)
     };
     // One server for one endpoint: every tool is served here, and the client's
@@ -1187,7 +1187,7 @@ export default class MindTreeNaturePlugin extends Plugin {
     const oauth = this.aiOAuth ??= new AiOAuthManager({
       http,
       storage: {
-        load: (key) => this.app.loadLocalStorage(storagePrefix + key),
+        load: (key) => this.app.loadLocalStorage(storagePrefix + key) as unknown,
         save: (key, value) => this.app.saveLocalStorage(storagePrefix + key, value),
         remove: (key) => this.app.saveLocalStorage(storagePrefix + key, null)
       },
@@ -1427,14 +1427,11 @@ async function copyToClipboard(text: string): Promise<boolean> {
 function copyViaTemporarySelection(text: string): boolean {
   const container = document.body;
   if (!container) return false;
-  const field = document.createElement("textarea");
+  const field = container.createEl("textarea", { cls: "mtn-copy-source-textarea" });
   field.value = text;
   field.setAttribute("readonly", "");
   // Off-screen rather than `display: none`: a hidden node cannot be selected.
   field.setAttribute("aria-hidden", "true");
-  field.style.position = "fixed";
-  field.style.top = "0";
-  field.style.left = "-9999px";
   container.appendChild(field);
   try {
     field.select();

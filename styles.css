@@ -44,7 +44,9 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   pointer-events: none;
+  visibility: hidden;
 }
+.mtn-adaptive-tooltip.is-visible { visibility: visible; }
 .mtn-adaptive-tooltip-text { box-sizing: border-box; padding: 6px 10px; overflow: hidden; }
 .mtn-adaptive-tooltip::after {
   content: "";
@@ -1832,6 +1834,8 @@
   display: block;
 }
 
+.mtn-delete-summary-detail.is-measuring { visibility: hidden; }
+
 .mtn-delete-summary-detail-title {
   margin-bottom: 5px;
   font-weight: var(--font-semibold);
@@ -3586,4 +3590,18 @@
   .mtn-review-bar { bottom: 56px; }
   .mtn-review-button-label { display: none; }
   .mtn-review-action-button { padding: 6px 10px; }
+}
+
+/* Off-screen probe used to resolve theme colors during export. */
+.mtn-export-theme-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Off-screen source for the clipboard fallback; fixed so it never scrolls. */
+.mtn-copy-source-textarea {
+  position: fixed;
+  top: 0;
+  left: -9999px;
 }

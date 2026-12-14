@@ -90,7 +90,8 @@ export class SettingsPersistence<T> {
     let tail: Promise<unknown>;
     do { tail = this.lane.settledTail; await tail; } while (tail !== this.lane.settledTail);
     if (this.disposed || this.readFailed || this.lastFailure || this.retry !== undefined) {
-      throw this.lastFailure ?? new Error("Settings have not been saved.");
+      if (this.lastFailure instanceof Error) throw this.lastFailure;
+      throw new Error("Settings have not been saved.");
     }
   }
 

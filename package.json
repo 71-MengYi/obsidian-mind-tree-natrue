@@ -7,6 +7,7 @@
     "build": "node esbuild.config.mjs production",
     "dev": "node esbuild.config.mjs",
     "check": "tsc --noEmit",
+    "lint": "npm --prefix tools/lint exec -- eslint --config tools/lint/eslint.config.mjs .",
     "test": "tsx --test --test-isolation=none test/*.test.ts"
   },
   "keywords": [

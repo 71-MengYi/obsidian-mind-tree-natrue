@@ -393,7 +393,7 @@ export class ResourceIndexService {
         // frontmatter. Overwrite only the resource ID so the copy cannot alias
         // an existing note while all unrelated YAML remains intact.
         const resourceId = this.createUniqueResourceId();
-        await this.app.fileManager.processFrontMatter(copiedFile, (frontmatter) => {
+        await this.app.fileManager.processFrontMatter(copiedFile, (frontmatter: Record<string, unknown>) => {
           const current = asRecord(frontmatter["mind-tree-nature"]);
           frontmatter["mind-tree-nature"] = { ...(current ?? {}), resourceId };
         });
@@ -566,7 +566,7 @@ export class ResourceIndexService {
       const result = await this.writeMindTreeDocumentId(file, documentId, expectedDocumentId);
       persistedDocumentId = result.documentId;
     } else {
-      await this.app.fileManager.processFrontMatter(file, (frontmatter) => {
+      await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
         const currentDocumentId = stringValue(frontmatter["documentId"]);
         // Compare-and-set prevents two concurrent association actions from
         // assigning different identities to the same tree.
@@ -589,7 +589,7 @@ export class ResourceIndexService {
     expectedResourceId?: ResourceId
   ): Promise<ResourceId> {
     let persistedResourceId = proposedResourceId;
-    await this.app.fileManager.processFrontMatter(file, (frontmatter) => {
+    await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
       const current = asRecord(frontmatter["mind-tree-nature"]);
       const currentResourceId = stringValue(current?.["resourceId"]);
       const decision = decideDocumentIdentityWrite(

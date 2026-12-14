@@ -35,7 +35,7 @@ export interface McpServerControllerOptions {
    * that exercise the legacy record-adoption path.
    */
   getToken?: () => string;
-  handleMessage: (raw: string) => unknown | Promise<unknown>;
+  handleMessage: (raw: string) => unknown;
   createListener?: McpListenerFactory;
   createToken?: () => string;
   logger?: (message: string) => void;
@@ -144,7 +144,8 @@ export class McpServerController {
     this.transport = undefined;
     this.live = {
       kind: "failed",
-      message: lastError instanceof Error ? lastError.message : String(lastError ?? "no port available")
+      message: lastError instanceof Error ? lastError.message
+        : typeof lastError === "string" ? lastError : "no port available"
     };
     return this.live;
   }

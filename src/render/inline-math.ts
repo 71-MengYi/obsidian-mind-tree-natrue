@@ -33,7 +33,7 @@ export function renderInlineMath(source: string): InlineMath | undefined {
   let result: InlineMath | undefined;
   try {
     if (source.length > 8192) throw new Error("Formula exceeds the rendering limit.");
-    const container = engine.convert(source, { display: false, em: 1, ex: 0.442, containerWidth: 100000 });
+    const container = engine.convert(source, { display: false, em: 1, ex: 0.442, containerWidth: 100000 }) as LiteElement;
     const roots = adaptor.childNodes(container).filter((node): node is LiteElement => adaptor.kind(node) === "svg");
     const root = roots.length === 1 ? roots[0] : undefined;
     const viewBox = root ? readViewBox(adaptor.getAttribute(root, "viewBox")) : undefined;

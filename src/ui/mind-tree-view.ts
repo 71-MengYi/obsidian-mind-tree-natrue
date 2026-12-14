@@ -864,7 +864,7 @@ export class MindTreeView extends TextFileView {
       const written = createManagedMindTreeSnapshot(serialized, this.parseOptions());
       if (written.documentId && !this.document?.documentId) this.adoptDocumentIdentity(file.path, written.documentId);
       const actual = createManagedMindTreeSnapshot(latest, this.parseOptions());
-      const accepted = acceptSettingsWrite(this.document!, document, written.document, actual.document, racedSettings);
+      const accepted = acceptSettingsWrite(this.document, document, written.document, actual.document, racedSettings);
       this.sourceData = latest;
       this.data = latest;
       this.documentSession.markSaved(revision, latest);
@@ -2839,8 +2839,8 @@ export class MindTreeView extends TextFileView {
 
   /** Whether the browser paints this element, using the host's own capability. */
   private isPainted(element: Element): boolean {
-    const check = (element as Element & { checkVisibility?: () => boolean }).checkVisibility;
-    if (typeof check === "function") return check.call(element);
+    const visibility = element as Element & { checkVisibility?: () => boolean };
+    if (typeof visibility.checkVisibility === "function") return visibility.checkVisibility();
     return element.getClientRects().length > 0;
   }
 
@@ -3307,7 +3307,7 @@ export class MindTreeView extends TextFileView {
           return;
         }
         try {
-          await this.openCreatedFile(created!.file);
+          await this.openCreatedFile(created.file);
         } catch (error) {
           new Notice(t("notice.openCreatedFileFailed", { message: error instanceof Error ? error.message : String(error) }));
         }
@@ -3889,10 +3889,10 @@ export class MindTreeView extends TextFileView {
     const presentation = viewportToCssPresentation(this.viewport, this.ownerWindow().devicePixelRatio);
     this.panLayerEl.style.left = presentation.panLeft;
     this.panLayerEl.style.top = presentation.panTop;
-    this.panLayerEl.style.transform = "none";
+    this.panLayerEl.style.transform = "";
     const supportsLayoutZoom = typeof CSS !== "undefined" && CSS.supports("zoom", "1");
     if (supportsLayoutZoom) {
-      this.worldEl.style.transform = "none";
+      this.worldEl.style.transform = "";
       this.worldEl.style.setProperty("zoom", presentation.contentZoom);
     } else {
       // Compatibility fallback for an older WebView. Current Obsidian desktop
@@ -3989,7 +3989,7 @@ export class MindTreeView extends TextFileView {
       this.selectedIds.clear();
       this.selectedIds.add(nodeId);
     }
-    this.primarySelectedId = this.selectedIds.has(nodeId) ? nodeId : this.selectedIds.values().next().value as NodeId | undefined;
+    this.primarySelectedId = this.selectedIds.has(nodeId) ? nodeId : this.selectedIds.values().next().value;
     this.refreshSelectionStyles();
   }
 
@@ -4024,7 +4024,7 @@ export class MindTreeView extends TextFileView {
     if (!this.document) return;
     for (const id of this.selectedIds) if (!this.document.nodes[id]) this.selectedIds.delete(id);
     if (!this.primarySelectedId || !this.document.nodes[this.primarySelectedId]) {
-      this.primarySelectedId = this.selectedIds.values().next().value as NodeId | undefined;
+      this.primarySelectedId = this.selectedIds.values().next().value;
     }
     if (!this.primarySelectedId) this.selectOnly(this.document.rootId);
   }

@@ -45,13 +45,13 @@ export const MAX_CUSTOM_MARKER_ID_LENGTH = 64;
  * settings page and `data.json` normalization reject them. Surrogate code
  * points are deliberately allowed: emoji outside the BMP require them.
  */
-const DANGEROUS_MARKER_PATTERN = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/u;
+const DANGEROUS_MARKER_PATTERN = /[\p{Cc}\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/u;
 /**
  * The same list without the zero-width joiner, which is a legitimate part of
  * emoji ZWJ sequences such as 👨‍👩‍👧‍👦. Text tags keep the stricter list: a joiner
  * there only hides characters between visible words.
  */
-const DANGEROUS_EMOJI_PATTERN = /[\u0000-\u001F\u007F-\u009F\u200B\u200C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/u;
+const DANGEROUS_EMOJI_PATTERN = /[\p{Cc}\u200B\u200C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/u;
 /** Any pictographic character makes the value a candidate emoji group value. */
 const PICTOGRAPHIC_PATTERN = /\p{Extended_Pictographic}/u;
 /** A regional indicator pair is a flag; regional indicators are not pictographic. */

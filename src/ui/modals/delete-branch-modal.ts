@@ -77,14 +77,14 @@ export class DeleteBranchModal extends Modal {
     const gutter = 12; const gap = 7;
     const ownerWindow = card.ownerDocument.defaultView ?? window;
     const cardRect = card.getBoundingClientRect();
-    detail.style.width = `${Math.max(260, cardRect.width)}px`; detail.style.visibility = "hidden";
+    detail.style.width = `${Math.max(260, cardRect.width)}px`; detail.addClass("is-measuring");
     const detailRect = detail.getBoundingClientRect();
     const maximumLeft = Math.max(gutter, ownerWindow.innerWidth - detailRect.width - gutter);
     const centeredLeft = cardRect.left + (cardRect.width - detailRect.width) / 2;
     const left = Math.min(maximumLeft, Math.max(gutter, centeredLeft));
     let top = cardRect.bottom + gap;
     if (top + detailRect.height > ownerWindow.innerHeight - gutter) top = Math.max(gutter, cardRect.top - detailRect.height - gap);
-    detail.style.left = `${left}px`; detail.style.top = `${top}px`; detail.style.visibility = "";
+    detail.style.left = `${left}px`; detail.style.top = `${top}px`; detail.removeClass("is-measuring");
   }
   private submit(action: DeleteBranchAction): void {
     if (this.submitted) return;

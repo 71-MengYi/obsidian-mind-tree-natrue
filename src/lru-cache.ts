@@ -16,7 +16,7 @@
  */
 export function evictOldest<K, V>(cache: Map<K, V>, limit: number): boolean {
   if (cache.size < limit) return false;
-  const oldest = cache.keys().next().value as K | undefined;
+  const oldest = cache.keys().next().value;
   if (oldest === undefined) return false;
   return cache.delete(oldest);
 }

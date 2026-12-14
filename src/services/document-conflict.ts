@@ -18,7 +18,7 @@ export function createManagedMindTreeSnapshot(source: string, options: Readonly<
 }
 
 export function snapshotFromDocument(document: Readonly<MindTreeDocument>): ManagedMindTreeSnapshot {
-  const copy = cloneDocument(document as MindTreeDocument);
+  const copy = cloneDocument(document);
   return {
     document: copy, machineFingerprint: mindTreeMachineDataFingerprint(copy),
     schemaVersion: CURRENT_MIND_TREE_SCHEMA_VERSION,

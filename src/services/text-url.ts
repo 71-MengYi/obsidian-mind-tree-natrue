@@ -267,5 +267,5 @@ function includeUrlWrapper(text: string, start: number, end: number): { start: n
 }
 
 function unescapeMarkdown(value: string): string {
-  return value.replace(/\\([\\\[\]()*_`|<>])/g, "$1");
+  return value.replace(/\\([\\[\]()*_`|<>])/g, "$1");
 }

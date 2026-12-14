@@ -194,8 +194,8 @@ function addImportedNode(builder: ImportBuilder, parsed: ParsedTextNode, parentI
 
   if (parsed.linkTarget) builder.linkTargets[id] = parsed.linkTarget;
   if (parsed.linkTarget?.type === "url") {
-    builder.nodes[id]!.resource = { type: "url", url: parsed.linkTarget.url };
-    builder.nodes[id]!.titleSync = "off";
+    builder.nodes[id].resource = { type: "url", url: parsed.linkTarget.url };
+    builder.nodes[id].titleSync = "off";
   }
   return id;
 }

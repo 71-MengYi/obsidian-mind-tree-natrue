@@ -1,4 +1,4 @@
-import { App, Platform, PluginSettingTab } from "obsidian";
+import { App, Platform, PluginSettingTab, Setting } from "obsidian";
 import { t, type TranslationKey } from "./i18n";
 import type MindTreeNaturePlugin from "./main";
 import type { ResourceIndexProgress } from "./services/resource-catalog";
@@ -74,7 +74,7 @@ export class MindTreeSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass("mtn-settings");
-    containerEl.createEl("h2", { text: t("app.name") });
+    new Setting(containerEl).setName(t("app.name")).setHeading();
 
     const pages = this.availablePages();
     this.renderPageTabs(containerEl, pages);

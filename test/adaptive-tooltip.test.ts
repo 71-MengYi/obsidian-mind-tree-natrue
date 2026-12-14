@@ -71,7 +71,7 @@ class Element extends Surface {
   getClientRects(): unknown[] { return this.isConnected && this.displayed ? [this.box] : []; }
   getBoundingClientRect() {
     this.reads++;
-    if (this.className !== "mtn-adaptive-tooltip") return { ...this.box, width: this.box.right - this.box.left, height: this.box.bottom - this.box.top };
+    if (!this.className.split(/\s+/).includes("mtn-adaptive-tooltip")) return { ...this.box, width: this.box.right - this.box.left, height: this.box.bottom - this.box.top };
     const text = this.children[0]!;
     const width = Math.min(Number.parseFloat(this.style.maxWidth) || 320, text.textContent.length * 7 + 20);
     const fullHeight = Math.ceil(text.textContent.length * 7 / Math.max(1, width - 20)) * 18 + 12;
@@ -122,7 +122,7 @@ class TestDocument extends Surface {
       for (const observer of this.observers) if (observer.pending.length) observer.callback(observer.pending.splice(0));
     }
   }
-  tooltips(): Element[] { return this.body.children.filter((child) => child.className === "mtn-adaptive-tooltip"); }
+  tooltips(): Element[] { return this.body.children.filter((child) => child.className.split(/\s+/).includes("mtn-adaptive-tooltip")); }
 }
 interface Controller { destroy(): void }
 const module = { exports: loadModule<{ AdaptiveTooltipController: new (root: Element, standalone?: boolean) => Controller }>(
@@ -213,10 +213,10 @@ test("visual viewport offsets, long labels and tiny windows remain contained wit
   f.win.visualViewport = { offsetLeft: 100, offsetTop: 100, width: 230, height: 220 };
   f.button.box = { left: 194, right: 226, top: 254, bottom: 286 }; f.hover(); f.win.tick();
   const box = f.tip().getBoundingClientRect();
-  assert.equal(f.tip().style.visibility, "visible"); assert.ok(box.left >= 108 && box.right <= 322);
+  assert.match(f.tip().className, /\bis-visible\b/); assert.ok(box.left >= 108 && box.right <= 322);
   assert.ok(box.top >= 108 && box.bottom <= 312); assert.ok(box.bottom <= f.button.box.top - 8);
   f.win.visualViewport = { offsetLeft: 190, offsetTop: 250, width: 36, height: 36 }; f.win.frame();
-  assert.equal(f.tip().style.visibility, "hidden"); assert.ok(f.button.getAttribute("aria-label"));
+  assert.doesNotMatch(f.tip().className, /\bis-visible\b/); assert.ok(f.button.getAttribute("aria-label"));
   f.controller.destroy();
 });
 

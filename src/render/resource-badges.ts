@@ -363,7 +363,7 @@ export const fallbackResourceBadgeMeasurer: ResourceBadgeMeasurer = {
   measure(badge) {
     if (badge.kind === "emoji") return { width: MANUAL_MARKER_SIZE, height: MANUAL_MARKER_SIZE };
     const glyphWidth = Array.from(badge.label).reduce((sum, character) =>
-      sum + (/^[\x00-\x7F]$/u.test(character) ? 6 : 10), 0);
+      sum + (character.charCodeAt(0) < 0x80 ? 6 : 10), 0);
     const border = badge.kind === "mind-tree" ? 2 : 0;
     return { width: Math.ceil(glyphWidth) + 4 + border, height: 12 + 4 + border };
   }

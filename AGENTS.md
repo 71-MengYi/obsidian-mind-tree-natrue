@@ -44,6 +44,7 @@
 | `npm install` | 安装依赖 | 首次 / 依赖变化 |
 | `npm run check` | `tsc --noEmit` 类型检查 | **每次改动后必跑** |
 | `npm test` | 全部单元测试（`tsx --test --test-isolation=none test/*.test.ts`） | **每次改动后必跑** |
+| `npm run lint` | 官方 `eslint-plugin-obsidianmd` 检查（先 `npm --prefix tools/lint install`） | 提交社区目录前 / 改规则相关代码后 |
 | `npm run build` | 生产构建 `main.js` | 需要产物 / 发布前 |
 | `npm run dev` | esbuild watch（调试用） | 本地调试 |
 | `node .github/scripts/check-runs.mjs` | 查 GitHub Actions 运行状态与最新 Release（无需登录） | 排查 CI/发布 |
@@ -67,6 +68,7 @@ mind-tree-nature/
 │   ├── workflows/ci.yml        每次 push/PR：check + build + 产物校验
 │   ├── workflows/release.yml   推 X.Y.Z 标签：构建并发布 Release
 │   └── scripts/                check-runs.mjs、verify-release.mjs（手工运维脚本）
+├── tools/lint/                 社区目录官方 ESLint 工具链（独立 package.json：TS 5.9 + eslint 9 + eslint-plugin-obsidianmd）
 ├── styles.css                  ★ 全插件唯一样式表（90 KB，被 test/styles.test.ts 静态断言）
 ├── manifest.json               ★ 插件元数据与**发布版本号**
 ├── versions.json               版本 → Obsidian 最低版本映射（提交社区目录用）
@@ -329,6 +331,8 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 | `main.js` | 10 MiB |
 | `styles.css` | 2 MiB |
 | `manifest.json` | 64 KiB |
+
+> 官方 lint 必须用 `tools/lint/` 的 TypeScript 5.9：根包的 TypeScript 7 没有 JS API，`typescript-eslint` 无法加载，不要把 eslint 装进根 `package.json`。
 
 **CI**（`.github/workflows/ci.yml`，push 与 PR 都跑）：`npm ci` → `npm run check` → `npm run build` → 校验三个文件存在且非空。
 ⚠ 工作流**不使用任何外部 action**（仓库 Actions 策略只允许本仓库自己的 action，用 `actions/checkout` 会导致 `startup_failure`）；只能用 runner 预装的 git/node/npm/gh/curl。

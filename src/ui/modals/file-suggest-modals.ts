@@ -14,7 +14,7 @@ export class TemplateSuggestModal extends FuzzySuggestModal<TFile> {
   constructor(app: App, private readonly files: TFile[], private readonly onChoose: (file: TFile) => void) {
     super(app); this.setPlaceholder(t("modal.template.search"));
   }
-  onOpen(): void { super.onOpen(); this.titleEl.setText(t("modal.template.title")); }
+  onOpen(): void { void super.onOpen(); this.titleEl.setText(t("modal.template.title")); }
   getItems(): TFile[] { return this.files; }
   getItemText(file: TFile): string { return file.path; }
   onChooseItem(file: TFile): void { this.onChoose(file); }

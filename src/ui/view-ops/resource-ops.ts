@@ -271,14 +271,15 @@ export class ResourceOps {
       this.associateFileWithTarget(target, result.file, result.reference);
       if (!isAttached()) throw new TemplateTargetChangedError();
       this.host.getResources().acceptTemplateFile(result.file);
-    } catch (error) {
+    } catch (caught) {
+      let error: unknown = caught;
       if (created) {
         // Rendering may throw after a successful domain commit. Preserve an
         // already-linked file rather than turning that UI failure into data loss.
         if (isAttached()) this.host.getResources().acceptTemplateFile(created.file);
         else {
           try { await this.host.getResources().discardTemplateFile(created.file); }
-          catch { error = new TemplateCopyRollbackError(created.file.path, error); }
+          catch (rollbackError) { error = new TemplateCopyRollbackError(created.file.path, rollbackError); }
         }
       }
       if (error instanceof TemplateCopyRollbackError) {
@@ -291,7 +292,7 @@ export class ResourceOps {
       return;
     }
     try {
-      await this.openCreatedFile(created!.file);
+      await this.openCreatedFile(created.file);
     } catch (error) {
       new Notice(t("notice.openCreatedFileFailed", { message: error instanceof Error ? error.message : String(error) }));
     }

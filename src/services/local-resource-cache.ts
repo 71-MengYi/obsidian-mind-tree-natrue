@@ -24,7 +24,7 @@ export function normalizeLocalResourceCache(value: unknown): IndexedResource[] {
     const entry = candidate as IndexedResource;
     if (typeof entry.resourceId !== "string" || !entry.resourceId || entry.resourceId.length > 512
       || typeof entry.path !== "string" || !entry.path || entry.path.length > 4096
-      || /[\\\x00]/.test(entry.path) || /^(?:\/|[A-Za-z]:)/.test(entry.path)
+      || /[\p{Cc}\\]/u.test(entry.path) || /^(?:\/|[A-Za-z]:)/.test(entry.path)
       || entry.path.split("/").some((part) => !part || part === "." || part === "..")
       || paths.has(entry.path) || !["note", "image", "attachment"].includes(entry.fileKind)
       || (entry.fileSubtype !== undefined && entry.fileSubtype !== "excalidraw")) return [];

@@ -1,0 +1,17 @@
+{
+  "name": "mind-tree-nature-lint",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Standalone ESLint toolchain for the Obsidian community directory checks. Kept out of the root package because the plugin builds with TypeScript 7, which typescript-eslint cannot load.",
+  "scripts": {
+    "lint": "eslint --config eslint.config.mjs ../.."
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "obsidian": "^1.14.4",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}

@@ -112,7 +112,7 @@ export class JsonRpcFault extends Error {
 }
 
 /** Handlers always receive the normalized params object, never raw JSON. */
-export type JsonRpcMethodHandler = (params: Record<string, unknown>) => Promise<unknown> | unknown;
+export type JsonRpcMethodHandler = (params: Record<string, unknown>) => unknown;
 
 /** Methods the server answers; a missing entry is reported as `-32601`. */
 export type JsonRpcMethodTable = {

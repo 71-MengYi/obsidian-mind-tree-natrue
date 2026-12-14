@@ -43,7 +43,7 @@ export interface McpListenerFactory {
 export interface McpHttpTransportOptions {
   token: string;
   /** One JSON-RPC message in, one response out; `undefined` means "no reply". */
-  handleMessage: (raw: string) => unknown | Promise<unknown>;
+  handleMessage: (raw: string) => unknown;
   createListener?: McpListenerFactory;
   createSessionId?: () => string;
   logger?: (message: string) => void;

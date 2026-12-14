@@ -138,7 +138,7 @@ function normalizeCustomParameters(value: unknown): AiCustomParameter[] | undefi
     const raw = entry["value"];
     if (typeof raw !== "string" || raw.length > MAX_AI_CUSTOM_PARAM_VALUE_LENGTH) continue;
     seen.add(key);
-    result.push({ key, type: type as AiCustomParameterType, value: raw });
+    result.push({ key, type: type, value: raw });
   }
   return result.length > 0 ? result : undefined;
 }
@@ -166,7 +166,7 @@ function normalizeAdditionalSettings(value: unknown): AiProviderAdditionalSettin
 
   const streaming = recordValue["responseStreamingMode"];
   if (streaming === "auto" || streaming === "streaming" || streaming === "non-streaming") {
-    result.responseStreamingMode = streaming as AiResponseStreamingMode;
+    result.responseStreamingMode = streaming;
   }
   for (const key of ["promptCaching", "noStainless"] as const) {
     if (typeof recordValue[key] === "boolean") result[key] = recordValue[key];

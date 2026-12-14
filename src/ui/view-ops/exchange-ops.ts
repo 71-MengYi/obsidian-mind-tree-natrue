@@ -109,9 +109,7 @@ function resolveExportThemeColors(rootEl: HTMLElement, theme: MindTreeTheme | un
   const ownerWindow = ownerDocument.defaultView;
   if (!ownerWindow) return undefined;
   const probe = ownerDocument.createElement("span");
-  probe.style.position = "absolute";
-  probe.style.visibility = "hidden";
-  probe.style.pointerEvents = "none";
+  probe.className = "mtn-export-theme-probe";
   rootEl.appendChild(probe);
   const resolve = (property: string, fallback: string): string => {
     probe.style.color = `var(${property}, ${fallback})`;

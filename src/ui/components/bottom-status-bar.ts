@@ -73,7 +73,7 @@ export class BottomStatusBar extends DisposableUiObject {
       attr: { type: "button", "aria-label": label }
     });
     setIcon(button, icon);
-    this.listen(button, "click", action as EventListener);
+    this.listen(button, "click", action);
     return button;
   }
 }

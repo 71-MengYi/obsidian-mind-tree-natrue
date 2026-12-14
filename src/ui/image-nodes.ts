@@ -45,11 +45,11 @@ export class BrowserImageNodePresentation implements ImageNodePresentation {
     const file = this.resolveFile(node);
     if (!file || file.stat.size > MAX_IMAGE_PREVIEW_BYTES) return undefined;
     const key = `${file.path}\u0000${file.stat.mtime}`;
-    let cached = this.cache.get(node.resource!.resourceId);
+    let cached = this.cache.get(node.resource.resourceId);
     if (!cached || cached.key !== key) {
       cached?.loader && (cached.loader.src = "");
-      cached = this.beginLoad(node.resource!.resourceId, file, key);
-      this.cache.set(node.resource!.resourceId, cached);
+      cached = this.beginLoad(node.resource.resourceId, file, key);
+      this.cache.set(node.resource.resourceId, cached);
     }
     if (cached.state === "error") return undefined;
     const size = this.transientSizes.get(node.id)

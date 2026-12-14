@@ -127,7 +127,7 @@ export class AdaptiveTooltipController {
     this.tooltip.setAttribute("role", "tooltip");
     // aria-label already provides the full accessible name; avoid announcing it twice.
     this.tooltip.setAttribute("aria-hidden", "true");
-    this.tooltip.style.visibility = "hidden";
+    // Hidden by default in CSS until the placement pass marks it visible.
     this.text = this.doc.createElement("div");
     this.text.className = "mtn-adaptive-tooltip-text";
     this.tooltip.append(this.text);
@@ -166,7 +166,7 @@ export class AdaptiveTooltipController {
     this.geometry = geometry;
     if (text.textContent !== label) text.textContent = label;
     tooltip.style.maxWidth = Math.max(0, Math.min(TOOLTIP_MAX_WIDTH, viewport.right - viewport.left - 2 * TOOLTIP_MARGIN)) + "px";
-    text.style.maxHeight = "none";
+    text.style.maxHeight = "";
     const style = this.win.getComputedStyle(text);
     const fontSize = parseFloat(style.fontSize) || 12;
     const lineHeight = parseFloat(style.lineHeight) || 1.4 * fontSize;
@@ -180,7 +180,7 @@ export class AdaptiveTooltipController {
     const size = tooltip.getBoundingClientRect();
     const layout = fitTooltip(anchor, size, viewport, choice.side);
     if (layout.maxHeight < minimum.height || layout.maxWidth < minimum.width) {
-      tooltip.style.visibility = "hidden"; return;
+      tooltip.className = "mtn-adaptive-tooltip"; return;
     }
     text.style.maxHeight = layout.maxHeight + "px";
     tooltip.style.left = layout.left + "px"; tooltip.style.top = layout.top + "px";
@@ -189,7 +189,7 @@ export class AdaptiveTooltipController {
     const offset = vertical ? (anchor.left + anchor.right) / 2 - layout.left : (anchor.top + anchor.bottom) / 2 - layout.top;
     const extent = vertical ? layout.width : layout.height;
     tooltip.style.setProperty("--mtn-tooltip-arrow", Math.max(4, Math.min(offset, extent - 4)) + "px");
-    tooltip.style.visibility = "visible";
+    tooltip.className = "mtn-adaptive-tooltip is-visible";
   }
   private hide(): void {
     if (this.timer !== undefined) this.win.clearTimeout(this.timer);
