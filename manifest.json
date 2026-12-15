@@ -3,7 +3,8 @@
   "name": "Mind Tree Nature",
   "version": "1.2.3",
   "minAppVersion": "1.8.7",
-  "description": "让你的笔记结构随思维自然成型。",
+  "description": "Turn your notes into an offline-first mind map with five layouts, ten themes, and a plain Markdown outline that stays readable.",
   "author": "蒙毅",
+  "authorUrl": "https://github.com/71-MengYi",
   "isDesktopOnly": false
 }

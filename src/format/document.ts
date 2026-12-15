@@ -466,23 +466,17 @@ function nodeToMachineData(node: MindTreeNode): Record<string, unknown> {
 }
 
 function decodeBase64(value: string): Uint8Array {
-  if (typeof globalThis.atob === "function") {
-    const binary = globalThis.atob(value);
-    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
-  }
-  return Uint8Array.from(Buffer.from(value, "base64"));
+  const binary = globalThis.atob(value);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
 function encodeBase64(value: Uint8Array): string {
-  if (typeof globalThis.btoa === "function") {
-    let binary = "";
-    const chunkSize = 32_768;
-    for (let offset = 0; offset < value.length; offset += chunkSize) {
-      binary += String.fromCharCode(...value.subarray(offset, offset + chunkSize));
-    }
-    return globalThis.btoa(binary);
+  let binary = "";
+  const chunkSize = 32_768;
+  for (let offset = 0; offset < value.length; offset += chunkSize) {
+    binary += String.fromCharCode(...value.subarray(offset, offset + chunkSize));
   }
-  return Buffer.from(value).toString("base64");
+  return globalThis.btoa(binary);
 }
 
 /**

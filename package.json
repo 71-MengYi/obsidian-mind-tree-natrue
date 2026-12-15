@@ -16,6 +16,14 @@
     "markdown"
   ],
   "license": "MIT",
+  "author": "蒙毅",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/71-MengYi/obsidian-mind-tree-natrue.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@mathjax/mathjax-tex-font": "4.1.3",
     "@mathjax/src": "4.1.3",

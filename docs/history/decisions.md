@@ -185,7 +185,7 @@
 - **决定**：只绑 `127.0.0.1`；`Host`/`Origin` 必须在回环集合内（防 DNS rebinding）；每请求 `Authorization: Bearer <token>`；请求体 64 KiB 上限；默认关闭、桌面端专属；移动端 `isMcpSupported` 是唯一判定点，不构造服务器启动器，因此永不执行 `node:http`。
 - **为什么**：本机其他进程或网页也能发请求；平台门禁必须先于设置值——桌面开启 MCP 后把 `data.json` 同步到手机也不能启动。
 - **落点**：`docs/architecture/technical-design.md` §12.3；`src/services/mcp/mcp-server.ts`、`src/services/mcp/http-transport.ts`、`src/main.ts`。
-- **约束**：`require("node:http")` 必须在函数内用**非字面量**加载（`loader(NODE_HTTP_SPECIFIER)`）；字面量会让构建报 `Could not resolve "node:http"`，且移动端加载期就会解析。
+- **约束**：`node:http` 只允许在 `main.ts` 的 `loadNodeHttpModule()` 里以**字面量** `require("node:http")` 加载，且同一函数内必须先 `if (!Platform.isDesktop) throw`；`esbuild.config.mjs` 的 external 包含 `node:http`。`http-transport.ts` 不直接 require，只接收注入的 `NodeHttpLoader`（`createNodeHttpListenerFactory(loader)`）；不要在模块求值期加载，见 D52。
 
 ### D26 MCP 令牌改为随 `data.json` 跨设备固定
 
@@ -296,7 +296,7 @@
 - **决定**：出站请求只在用户主动操作后发生（OAuth 登录、模型连通性测试、拉取模型目录等）；请求不得发送笔记内容、文件名或 URL；日志与错误消息不记录凭据；移动端核心功能不依赖 Node API，`node:http`/`electron` 只在桌面端点按延迟加载。
 - **为什么**：模型目录拉取的边界明确「不发送笔记内容、文件名或 URL」；TaskNotes 集成不发起网络请求；`data.json` 还含 MCP 令牌与 AI Key，更需按敏感文件对待。
 - **落点**：`docs/architecture/technical-design.md` §12.1/§12.3；`src/services/ai/model-catalog.ts`、`src/services/tasknotes.ts`、`src/services/mcp/mcp-server.ts`。
-- **约束**：新增网络能力必须由用户触发并写明发送内容；`require` 使用非字面量以免移动端加载期解析（见 D25）；不要把凭据写进日志或文档。
+- **约束**：新增网络能力必须由用户触发并写明发送内容；`node:http`/`electron` 的加载必须带 `Platform.isDesktop*` 守卫且不在模块求值期执行（见 D25、D52）；不要把凭据写进日志或文档。
 
 ## 九、其他产品与呈现规则
 
@@ -371,6 +371,13 @@
 - **为什么**：`search-controller` 下沉时把「清空候选/正文缓存」改写成 `destroy(); this.searchController = undefined`，而控制器只在 `buildShell()` 创建一次 → 打开任意导图后 `Ctrl/Cmd+F` 与工具栏搜索永久失效；`npm run check` 与 686 条用例全绿，功能却坏了。修复是新增 `reset()`（只丢缓存、保留面板与 DOM）+ `search-view-wiring` 断言。
 - **落点**：`docs/architecture/technical-design.md` §9.2；`src/ui/controllers/search-controller.ts`、`src/ui/mind-tree-view.ts`。
 - **约束**：拆分类似命令/控制器时先确认对象是「创建一次」还是「每次重建」；缓存失效用 `reset`，不要用 `destroy`；`MindTreeView` 没有 DOM 集成测试，等价性不能只靠类型检查与既有测试。
+
+### D52 桌面 Node 能力统一走「Platform 守卫 + 字面量 require + 注入 loader」
+
+- **决定**：唯一的 `require("node:http")` 字面量在 `src/main.ts` 的 `loadNodeHttpModule()` 内，先 `if (!Platform.isDesktop) throw`，再以字面量加载；`esbuild.config.mjs` 的 external 加入 `node:http`。`services/mcp/http-transport.ts` 不再自己 require（删除 `NODE_HTTP_SPECIFIER` / `loadNodeHttp()`），`createNodeHttpListenerFactory(loader)` 接收注入的 loader，未注入时监听器直接拒绝。`default-app-opener.ts` 的 `require("electron")` 保持函数内延迟加载，调用方（`resource-ops.ts`）在调用前显式检查 `Platform.isDesktopApp`。`format/document.ts` 与 `http-transport.ts` 移除全部 `Buffer` 依赖：Base64 只用 `globalThis.atob/btoa`，请求体合并改用 `Uint8Array` + `TextDecoder`。
+- **为什么**：Obsidian 社区目录要求 `isDesktopOnly: false` 的插件不得在移动端依赖 Node/Electron；官方 `eslint-plugin-obsidianmd` 的 `no-nodejs-modules` 只认可 `Platform.isDesktop*` 守卫下的字面量 `require()`。非字面量 specifier 会绕过静态检查、也被审核视为规避；而字面量需要 esbuild external 才不会在构建期解析。
+- **落点**：`docs/architecture/technical-design.md` §12.1；`src/main.ts`、`src/services/mcp/http-transport.ts`、`src/services/default-app-opener.ts`、`src/ui/view-ops/resource-ops.ts`、`src/format/document.ts`、`esbuild.config.mjs`。
+- **约束**：新增任何 Node/Electron 能力：先 `Platform.isDesktop*` 早退守卫，再字面量 `require`，并把 specifier 加入 esbuild external；不要在模块顶层加载；核心读写不得使用 `Buffer`/`process` 等 Node 全局。`isDesktopOnly` 保持 `false`。
 
 ### D51 移除内置更新器：插件不安装、不更新自己
 

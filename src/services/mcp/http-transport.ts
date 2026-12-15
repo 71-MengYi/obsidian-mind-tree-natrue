@@ -56,7 +56,7 @@ export class McpHttpTransport {
   private readonly createSessionId: () => string;
 
   constructor(private readonly options: McpHttpTransportOptions) {
-    this.createListener = options.createListener ?? createNodeHttpListenerFactory();
+    this.createListener = options.createListener ?? unavailableListener();
     this.createSessionId = options.createSessionId ?? (() => crypto.randomUUID());
   }
 
@@ -196,20 +196,13 @@ function isInitializeRequest(raw: string): boolean {
   }
 }
 
-const NODE_HTTP_SPECIFIER = "node:http";
+/** Loads Node's HTTP module; only the desktop wiring supplies a real loader. */
+export type NodeHttpLoader = () => typeof import("node:http");
 
-/**
- * Required lazily from inside a function.
- *
- * The specifier is deliberately a variable: the plugin is bundled for a browser
- * platform whose external list does not contain node built-ins, so a literal
- * `require("node:http")` would fail `npm run build`. Nothing here runs on a
- * platform that cannot serve MCP, and nothing runs at module evaluation.
- */
-function loadNodeHttp(): typeof import("node:http") {
-  const loader: unknown = typeof require === "function" ? require : undefined;
-  if (typeof loader !== "function") throw new Error("node:http is unavailable in this runtime.");
-  return (loader as (specifier: string) => typeof import("node:http"))(NODE_HTTP_SPECIFIER);
+function unavailableListener(): McpListenerFactory {
+  return {
+    listen: () => Promise.reject(new Error("The MCP listener requires the desktop app."))
+  };
 }
 
 /**
@@ -218,10 +211,10 @@ function loadNodeHttp(): typeof import("node:http") {
  * The body is buffered up to the request limit and reported as `oversized`
  * beyond it, so the decision stays in `handle` where it is testable.
  */
-export function createNodeHttpListenerFactory(): McpListenerFactory {
+export function createNodeHttpListenerFactory(loadHttp: NodeHttpLoader): McpListenerFactory {
   return {
     listen: (port, onRequest) => {
-      const http = loadNodeHttp();
+      const http = loadHttp();
       const server = http.createServer((request, response) => {
         void serve(request, response, onRequest);
       });
@@ -290,7 +283,16 @@ function readBody(request: import("node:http").IncomingMessage): Promise<{ text:
       }
       chunks.push(chunk);
     });
-    request.on("end", () => resolve({ text: oversized ? "" : Buffer.concat(chunks).toString("utf8"), oversized }));
+    request.on("end", () => {
+      if (oversized) { resolve({ text: "", oversized: true }); return; }
+      const merged = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      resolve({ text: new TextDecoder().decode(merged), oversized: false });
+    });
     request.on("error", () => resolve({ text: "", oversized: true }));
   });
 }

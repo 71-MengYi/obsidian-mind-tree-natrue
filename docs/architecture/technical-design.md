@@ -220,8 +220,8 @@ TaskNotes 集成是唯一的可选第三方插件集成：`services/tasknotes.ts
 
 ### 12.1 跨平台
 
-- 核心读写能力不得依赖 Node.js 专属 API；Electron、`node:http` 等桌面能力只能在桌面端点按判断后延迟加载，移动端必须能加载同一份 `main.js`。
-- **本机 MCP 服务只在桌面端存在**：`isMcpSupported` 是唯一判定点，`services/mcp/availability.ts` 之后才可能出现 `require("node:http")`；「设置 → AI」页在所有平台渲染，但移动端 MCP 分区显示红字不可用说明、控件禁用，插件也不构造启动器，因此移动端既不会执行该 `require`，也不会监听端口。模型提供商分区与手动令牌在移动端可用；OAuth 连接/取消/断开按钮在移动端禁用。
+- 核心读写能力不得依赖 Node.js 专属 API；Electron、`node:http` 等桌面能力只能在桌面端经 `Platform.isDesktop*` 判断后延迟加载（`require` 字面量由 `main.ts` 注入，specifier 已在 esbuild external 中），移动端必须能加载同一份 `main.js`，且不得使用 `Buffer` 等 Node 全局。
+- **本机 MCP 服务只在桌面端存在**：`isMcpSupported` 是唯一判定点；唯一执行 `require("node:http")` 的是 `main.ts` 的 `loadNodeHttpModule()`（先 `if (!Platform.isDesktop) throw`，再字面量加载），通过 `createNodeHttpListenerFactory(loader)` 注入 `http-transport.ts`。「设置 → AI」页在所有平台渲染，但移动端 MCP 分区显示红字不可用说明、控件禁用，插件也不构造启动器，因此移动端既不会执行该 `require`，也不会监听端口。模型提供商分区与手动令牌在移动端可用；OAuth 连接/取消/断开按钮在移动端禁用。
 - 平台门禁优先于设置值：桌面端开启服务后把 `data.json` 同步到移动端，移动端依然不启动服务。
 - 所有路径使用 Obsidian Vault 的 `/` 风格相对路径，比较时按平台规则处理大小写。
 - 不依赖 Node.js 专属 API 完成核心读写，确保移动端可用。

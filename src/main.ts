@@ -25,6 +25,7 @@ import { canonicalTreePath } from "./services/pending-conflict-store";
 import { isMcpSupported } from "./services/mcp/availability";
 import { handleMcpMessage } from "./services/mcp/mcp-core";
 import { McpServerController, type McpServerStorage } from "./services/mcp/mcp-server";
+import { createNodeHttpListenerFactory } from "./services/mcp/http-transport";
 import { ObsidianToolHost } from "./services/mcp/obsidian-tool-host";
 import { MindTreeSessionWriter } from "./services/mcp/session-writer";
 import { parseMcpPortInput, type McpPageState } from "./services/mcp/settings-page-model";
@@ -1059,6 +1060,7 @@ export default class MindTreeNaturePlugin extends Plugin {
       // The synced token wins over this device's legacy record.
       getToken: () => this.settings.mcpToken,
       handleMessage: (raw) => handleMcpMessage(raw, host),
+      createListener: createNodeHttpListenerFactory(loadNodeHttpModule),
       logger: (message) => console.debug(`Mind Tree Nature: ${message}`)
     });
     if (this.settings.mcpEnabled) {
@@ -1441,4 +1443,14 @@ function copyViaTemporarySelection(text: string): boolean {
   } finally {
     field.remove();
   }
+}
+
+/**
+ * The MCP listener needs Node's HTTP module, which exists only in the desktop
+ * app. The explicit Platform guard keeps the require off mobile, and the
+ * literal specifier lets esbuild treat `node:http` as an external module.
+ */
+function loadNodeHttpModule(): typeof import("node:http") {
+  if (!Platform.isDesktop) throw new Error("The MCP listener requires the desktop app.");
+  return require("node:http") as typeof import("node:http");
 }

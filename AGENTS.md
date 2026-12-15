@@ -467,7 +467,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 5. **测试同进程**：`--test-isolation=none` 意味着不要依赖跨文件的全局状态；测试要用独立实例与可注入端口。
 6. **视口与折叠是会话状态**：`render/viewport.ts` 的值永不落盘；折叠只影响展示，导出时展开。
 7. **UI 组件禁止反向导入**：`ui/components`、`ui/renderers` 不得 import `MindTreeView` 或插件主类；渲染器只读渲染状态。
-8. **移动端限制**：不要用 `fs`、`path`、`child_process` 等 Node 能力完成核心功能；Electron 只在桌面端点按后动态 `import`。
+8. **移动端限制**：核心读写不得依赖 Node 能力；Node/Electron 能力必须用 `Platform.isDesktop*` 显式早退守卫 + 字面量 `require`（specifier 加进 esbuild external），由 `main.ts` 注入 loader，不得在模块求值期执行，也不得使用 `Buffer` 等 Node 全局（见决策 D52）。
 9. **设计文档名与代码名不同**（见 §3.3）：按概念名 grep 是找不到的，先换算再检索。
 10. **跨会话记忆已并入决策记录**：`docs/memory.md` 在 2026-12-12 文档重组时移除，永久结论见 `docs/history/decisions.md`（按领域分类，带理由与落点），待验收项见 `docs/index.md` §6。不要再新建按日期的记忆文件——日期流水账难检索，且与正式规格重复；遇到 `spawn EPERM` 先看决策记录 D32–D37。
 11. **笔记内嵌只读视图只能复用、不能反向依赖**：`src/ui/components/mind-tree-reference-embed.ts` 与 `read-only-tree-preview.ts` 不得 import `MindTreeView` 或插件主类，仓库能力一律走注入端口；解析结果、折叠与视口都不写回 `.mtn.md`。给只读预览新增选项时，默认值必须让版本对比与主题悬浮预览行为不变——`test/version-preview.test.ts` 直接断言了 `readOnly: true` 与适配块 `if (!this.fitted && width > 0 && height > 0)` 的字面量。

@@ -436,7 +436,10 @@ export class ResourceOps {
     if (!target.resource) return;
     const opener = new DefaultAppOpener<TFile>({
       isDesktopApp: () => Platform.isDesktopApp,
-      loadShell: loadDesktopShell,
+      loadShell: () => {
+        if (!Platform.isDesktopApp) throw new DefaultAppOpenError("desktop-only");
+        return loadDesktopShell();
+      },
       resolveFile: (reference) => this.host.getResources().resolveVerified(reference),
       getFullPath: (file) => {
         const adapter = this.host.getApp().vault.adapter;
