@@ -3889,10 +3889,10 @@ export class MindTreeView extends TextFileView {
     const presentation = viewportToCssPresentation(this.viewport, this.ownerWindow().devicePixelRatio);
     this.panLayerEl.style.left = presentation.panLeft;
     this.panLayerEl.style.top = presentation.panTop;
-    this.panLayerEl.style.transform = "";
+    this.panLayerEl.setCssProps({ transform: "" });
     const supportsLayoutZoom = typeof CSS !== "undefined" && CSS.supports("zoom", "1");
     if (supportsLayoutZoom) {
-      this.worldEl.style.transform = "";
+      this.worldEl.setCssProps({ transform: "" });
       this.worldEl.style.setProperty("zoom", presentation.contentZoom);
     } else {
       // Compatibility fallback for an older WebView. Current Obsidian desktop

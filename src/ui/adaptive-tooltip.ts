@@ -166,7 +166,7 @@ export class AdaptiveTooltipController {
     this.geometry = geometry;
     if (text.textContent !== label) text.textContent = label;
     tooltip.style.maxWidth = Math.max(0, Math.min(TOOLTIP_MAX_WIDTH, viewport.right - viewport.left - 2 * TOOLTIP_MARGIN)) + "px";
-    text.style.maxHeight = "";
+    text.setCssProps({ maxHeight: "" });
     const style = this.win.getComputedStyle(text);
     const fontSize = parseFloat(style.fontSize) || 12;
     const lineHeight = parseFloat(style.lineHeight) || 1.4 * fontSize;

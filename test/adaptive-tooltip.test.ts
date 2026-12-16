@@ -42,6 +42,12 @@ class Element extends Surface {
   box = { left: 384, top: 100, right: 416, bottom: 132 };
   style = { maxWidth: "", maxHeight: "", left: "", top: "", visibility: "", variables: new Map<string, string>(),
     setProperty(name: string, value: string) { this.variables.set(name, value); } };
+  setCssProps(props: Record<string, string>): void {
+    for (const [name, value] of Object.entries(props)) {
+      if (name.startsWith("--")) this.style.variables.set(name, value);
+      else (this.style as unknown as Record<string, unknown>)[name] = value;
+    }
+  }
   constructor(readonly ownerDocument: TestDocument, readonly tag = "div") { super(); }
   get isConnected(): boolean { return this === this.ownerDocument.body || !!this.parent?.isConnected; }
   contains(other: Element | null): boolean { return other === this || this.children.some((child) => child.contains(other)); }
