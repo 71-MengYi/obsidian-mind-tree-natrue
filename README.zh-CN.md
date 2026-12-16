@@ -40,14 +40,14 @@ Mind Tree Nature 是一款**离线优先**的 Obsidian 思维导图插件。它�
 
 ### 从社区插件目录安装
 
-插件上架后：
+Mind Tree Nature 已在 [Obsidian 社区插件目录](https://community.obsidian.md/plugins/mind-tree-nature) 上架：
 
 1. 打开「设置 → 第三方插件」。
 2. 如果仍处于受限模式，先关闭它。
 3. 点击「浏览」，搜索 **Mind Tree Nature**，点击「安装」。
 4. 点击「启用」。
 
-（如果目录中还没有，请使用下面的手动安装或 BRAT。）
+（如果暂时搜不到，可以在第三方插件页刷新列表或重启一次 Obsidian；应用内列表会定期从目录镜像同步。）
 
 ### 手动安装
 
@@ -79,7 +79,7 @@ Mind Tree Nature 是一款**离线优先**的 Obsidian 思维导图插件。它�
 
 - **手动安装**：从 [Releases](https://github.com/71-MengYi/obsidian-mind-tree-natrue/releases/latest) 下载最新的 `main.js`、`manifest.json`、`styles.css`，覆盖 `.obsidian/plugins/mind-tree-nature/` 中的同名文件后重启 Obsidian。
 - **BRAT**：在 BRAT 中检查并更新。
-- **社区插件目录**（上架后）：在 Obsidian 的第三方插件列表中更新。
+- **社区插件目录**：在 Obsidian 的第三方插件列表中更新。
 
 更新只替换上述三个程序文件，**不会改动你的笔记和 `data.json`**。
 

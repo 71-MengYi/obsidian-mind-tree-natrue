@@ -60,10 +60,10 @@
 ```
 mind-tree-nature/
 ├── AGENTS.md                   ← 本文件：Agent 规则与索引
-├── src/                        源码（192 个 .ts，唯一的开发区域）
+├── src/                        源码（193 个 .ts，唯一的开发区域）
 ├── test/                       单元测试（115 个 *.test.ts + test/helpers/ 2 个）
 ├── docs/                       产品与技术基线（入口 docs/index.md；按 rules/product/interface/format/architecture/quality/history/archive 分层，见第 4 节）
-├── assets/                     README 用图片（mind-tree-nature-header.png）
+├── assets/                     README 用图片（mind-tree-nature-header.png、main-view.png、themes-markers.png、mcp-review.png）
 ├── .github/
 │   ├── workflows/ci.yml        每次 push/PR：check + build + 产物校验
 │   ├── workflows/release.yml   推 X.Y.Z 标签：构建并发布 Release
@@ -83,7 +83,7 @@ mind-tree-nature/
 └── main.js                     ⚠ 构建产物，已 gitignore —— **不要提交、不要手工编辑**
 ```
 
-`src/` 分层（`main.ts` 之外 11 个根文件）：
+`src/` 分层（`main.ts` 之外 12 个根文件）：
 
 ```
 src/
@@ -98,6 +98,7 @@ src/
 ├── view-routing.ts            视图类型常量；isMindTreePath 转发自 format/resource-id（唯一判定）
 ├── numeric.ts                 clamp（唯一实现）
 ├── lru-cache.ts               evictOldest（唯一淘汰实现）
+├── host-timers.ts             宿主定时器适配：Obsidian 内走 window.*，Node 单测回退原生定时器（见 D54）
 ├── domain/      (13) 纯领域，零 Obsidian 依赖：tree.ts、tree-index.ts、markers.ts、runtime-node.ts、clipboard-payload.ts、custom-markers.ts、url.ts、node-link.ts（单向节点关联）、branch-reference.ts（跨文件分支引用）、backlink.ts（反向引用目标类型）、branch-reference-scan.ts（笔记内引用块扫描）、review.ts（MCP 审批差异/复合树/拒绝回滚）
 ├── format/      (9)  .mtn.md 格式：document.ts、outline.ts、mermaid.ts（分支 → Mermaid mindmap 代码块）、migrations.ts、document-identity.ts、resource-id.ts、node-title.ts、regions.ts（数据区/大纲区定位，内容索引、与行号无关）、yaml-patch.ts（只补丁插件拥有的 YAML 键，注释与键序逐字节保留）
 ├── i18n/        (2)  catalog.ts（EN 真源 + ZH）、index.ts（t()）
@@ -278,7 +279,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 | `docs/quality/testing.md` | 13 | 单元/集成/视觉手工测试策略 | 补测试、排查测试环境 |
 | `docs/quality/acceptance.md` | 14、17 | **25 条 P0 验收标准** + MCP/模型提供商/设置与索引隔离验收 | 判断"做完没有"、交付前 |
 | `docs/quality/roadmap.md` | 15 | 里程碑 M1–M4 | 规划大块工作 |
-| `docs/history/decisions.md` | D1–D52 | **决策记录**：仍然约束未来实现的设计取舍、理由、落点与约束（按领域分类，不按日期） | 动关键路径前查对应 D 条目 |
+| `docs/history/decisions.md` | D1–D54 | **决策记录**：仍然约束未来实现的设计取舍、理由、落点与约束（按领域分类，不按日期） | 动关键路径前查对应 D 条目 |
 | `docs/archive/search-sidebar-spec.md` | — | 已交付的搜索窗口并行开发契约（归档，非基线，不再维护） | 仅追溯历史 |
 
 > 文档与代码不一致时：**以 `docs/` 为实现基线**，改代码对齐；若确认需求变更，先改 `docs/` 再改代码。
@@ -481,4 +482,4 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 
 ---
 
-*最后核对：2026-12-12 · 目录与命令以 `package.json`、`tsconfig.json`、`.github/workflows/` 为准；2026-10-11「合并/简化」重构、2026-10-12「关联节点（单向引用）」、2026-10-13 关联节点 UI 缺陷修复与「分支引用 / 笔记内嵌只读分支视图」、2026-10-17「关联节点改为粘贴分支引用创建（移除工具栏与选择窗口）」、2026-11-04「未修改的思维树不再写盘」、2026-11-06「干净会话自动采用外部版本」、2026-11-12「右下角小地图」、2026-11-13「AI 模型提供商设置」、2026-11-19「本地版本快照 / 版本历史」「节点反向引用气泡」「导出 Canvas 与无选中整树导出」「UI 测试装载器」，落点、未完成项与决策理由见 `docs/history/decisions.md`，待验收清单见 `docs/index.md` §6。`MindTreeView` 拆分完成第 4 阶段（4 个命令模块，视图 4431 → 3792；`refreshLayoutFromSettings` 与 `createTaskNoteForNode`/`linkUrl`/`openResource` 因静态测试钉住方法体保留在视图），真实 Obsidian 手工验收仍未做。*
+*最后核对：2026-12-17 · 目录与命令以 `package.json`、`tsconfig.json`、`.github/workflows/` 为准；2026-10-11「合并/简化」重构、2026-10-12「关联节点（单向引用）」、2026-10-13 关联节点 UI 缺陷修复与「分支引用 / 笔记内嵌只读分支视图」、2026-10-17「关联节点改为粘贴分支引用创建（移除工具栏与选择窗口）」、2026-11-04「未修改的思维树不再写盘」、2026-11-06「干净会话自动采用外部版本」、2026-11-12「右下角小地图」、2026-11-13「AI 模型提供商设置」、2026-11-19「本地版本快照 / 版本历史」「节点反向引用气泡」「导出 Canvas 与无选中整树导出」「UI 测试装载器」、2026-12-17「移除内置更新器、接入官方 lint、社区目录上架 1.3.2 与告警清理」，落点、未完成项与决策理由见 `docs/history/decisions.md`，待验收清单见 `docs/index.md` §6。`MindTreeView` 拆分完成第 4 阶段（4 个命令模块，视图 4431 → 3792；`refreshLayoutFromSettings` 与 `createTaskNoteForNode`/`linkUrl`/`openResource` 因静态测试钉住方法体保留在视图）；社区目录已上架，用户已完成桌面/移动基础冒烟（D53、D54）。*

@@ -40,14 +40,14 @@ Mind Tree Nature is an **offline-first** mind map plugin for Obsidian. It uses `
 
 ### Install from Community plugins
 
-Once the plugin is listed in the Obsidian Community directory:
+Mind Tree Nature is listed in the [Obsidian Community directory](https://community.obsidian.md/plugins/mind-tree-nature):
 
 1. Open **Settings → Community plugins**.
 2. Turn off **Restricted mode** if it is still on.
 3. Click **Browse**, search for **Mind Tree Nature**, and click **Install**.
 4. Click **Enable**.
 
-*(If the plugin is not in the directory yet, use manual install or BRAT below.)*
+*(If Obsidian does not show it yet, refresh the community plugin list or restart the app once; the in-app list is mirrored from the directory on a schedule.)*
 
 ### Manual install
 
@@ -79,7 +79,7 @@ The plugin does not update itself. How you update depends on how you installed i
 
 - **Manual install**: download the latest `main.js`, `manifest.json`, and `styles.css` from [Releases](https://github.com/71-MengYi/obsidian-mind-tree-natrue/releases/latest), replace the files in `.obsidian/plugins/mind-tree-nature/`, and restart Obsidian.
 - **BRAT**: check for and install updates from BRAT.
-- **Community plugins directory** (once listed): update from Obsidian's Community plugins settings.
+- **Community plugins directory**: update from Obsidian's Community plugins settings.
 
 An update replaces only those three program files and **never touches your notes or `data.json`**.
 

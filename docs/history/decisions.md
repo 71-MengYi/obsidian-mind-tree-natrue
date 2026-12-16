@@ -386,6 +386,23 @@
 - **落点**：`docs/architecture/technical-design.md` §9/§12.3；`README.md`、`README.zh-CN.md`；`src/main.ts`、`src/ui/mind-tree-view.ts`、`src/settings-model.ts`、`src/plugin-data.ts`、`src/i18n/catalog.ts`、`styles.css`。
 - **约束**：不要再恢复任何"插件写自己的程序文件并重载自身"的能力；不要使用 `app.plugins` 等 Obsidian 私有 API；网络请求只保留用户显式触发的 AI/MCP/OAuth 通道。
 
+### D53 官方社区目录上架：1.3.0→1.3.2 的审核修复与发布节奏
+
+- **决定**：2026-12-17 通过 <https://community.obsidian.md> 开发者后台提交并发布 Mind Tree Nature，条目为 <https://community.obsidian.md/plugins/mind-tree-nature>（当前 `1.3.2`，commit `e21b245`）。审核状态必须为 **Completed 且 0 Error**；Warning / Recommendation 不阻塞，但公开展示在 listing 的 Scorecard。
+- **为什么 / 踩到的坑**：
+  - 1.3.0、1.3.1 的自动审核均为 **Failed**，唯一 Error 是 `obsidianmd/no-static-styles-assignment` 命中三处 `.style.x = ""` 清空写法（`adaptive-tooltip.ts`、`mind-tree-view.ts` 两处）。本地 `eslint-plugin-obsidianmd@0.6.0` 不报，后台扫描器更严。1.3.2 改用 `setCssProps({ maxHeight: "" })` / `setCssProps({ transform: "" })` 后 **Completed**：0 Error、`DEPENDENCIES Pass`、`BUILD VERIFICATION Pass`（release 的 `main.js` 可由仓库逐字节重建）。
+  - 审核的 DEPENDENCIES Warning 指出 `markdown-it@15.0.2` 安全公告（GHSA-vfgh-jcmw-g37q）；1.3.1 升至 `15.0.3`，并在 `package.json` 用 `overrides` 固定 `glob@^15.0.5`、`minimatch@^11.0.13`（MathJax 的传递依赖），`npm audit --omit=dev` 清零。
+  - 应用内「浏览」列表仍由 `obsidianmd/obsidian-releases` 的 `community-plugins.json` 提供，Obsidian Bot **约每小时**把新目录镜像一次。在 community 站点 Publish / 修改 listing 后，应用内搜索要等下一次镜像（并刷新列表或重启 Obsidian）才能看到，并非审核失败。
+- **落点**：`manifest.json`、`package.json`、`package-lock.json`、`src/ui/adaptive-tooltip.ts`、`src/ui/mind-tree-view.ts`；`README.md`、`README.zh-CN.md`（社区目录安装说明）。
+- **约束**：写内联样式只能用 CSS 类或 `setCssProps` / `setCssStyles`（包括清空），不要用 `.style.x = ""`；升级依赖后要过 check / 测试 / 构建 / audit。本地 lint 通过不等于后台审核通过，仍以目录 Review 结果为准；发布后应用内搜不到先核对镜像时间。
+
+### D54 社区目录告警清理：宿主定时器适配与 window API
+
+- **决定**：清理 1.3.2 审核告警。`globalThis.*` 改为按环境取 `window`（Node 单测回退原生 Web API）；定时器统一经新模块 `src/host-timers.ts`（`hostSetTimeout` / `hostClearTimeout` / `hostSetInterval` / `hostClearInterval`：Obsidian 内用 `window.*`，Node 单测回退原生定时器），覆盖 `connectivity`、`model-catalog`、`oauth`、`resource-index`、`settings-persistence`、`ai-providers-section`、`ai-settings-page`。删除未使用的导入 / 类型 / 函数；移除 `setDynamicTooltip()` 调用；`createEl("span"/"div")` 改 `createSpan` / `createDiv`；`fontStretch` 改 `getPropertyValue("font-stretch")`；`ignoredPathPrefixes` 默认只留 `.trash/`，视图扫描候选时动态追加 `app.vault.configDir`；`activeLeaf` 改 `workspace.getActiveViewOfType(MindTreeView)`，临时复制容器改用 `activeDocument`。
+- **为什么**：后台扫描的 `prefer-window-timers` / `no-global-this` 等告警影响公开 Scorecard；但 `test/settings-index-wiring.test.ts` 明确禁止 `ai-settings-page.ts` 出现 `window.`，且给 Node 全局注入 `window` 会干扰 MathJax 的浏览器环境检测，所以用宿主适配模块，而不是全局 window 或直接写 `window.*`。VM 装载测试的假 `window` 仍由测试显式注入（`test/ai-settings-page.test.ts`）。
+- **落点**：`src/host-timers.ts`（新增）、`src/domain/tree.ts`、`src/format/document.ts`、`src/format/resource-id.ts`、`src/services/ai/{oauth,connectivity,model-catalog}.ts`、`src/services/{resource-index,settings-persistence}.ts`、`src/ui/settings-pages/ai-{settings-page,providers-section}.ts`、`src/ui/search/search-panel.ts`、`src/ui/adaptive-tooltip.ts`、`src/ui/mind-tree-view.ts`、`src/ui/text-measurer.ts`、`src/settings-model.ts`、`test/ai-settings-page.test.ts`、`test/top-toolbar.test.ts`、`test/settings-index-wiring.test.ts`。
+- **约束与保留项**：新增服务定时器一律用 `host-timers`，不要再直接裸调 `setTimeout/setInterval` 或使用 `globalThis`；domain/format 的 Web API 访问保留 `typeof window === "undefined"` 回退以免破坏 Node 单测。清理后本地 lint 基线为 **0 errors / 4 warnings**（`execCommand` 剪贴板回退 ×2、`setWarning()`、`getSettingDefinitions` 未实现）。暂不处理的非阻塞项：`setWarning` 的替代 `setDestructive` 需 Obsidian 1.13.0 而 minAppVersion 是 1.8.7；`MindTreeSettingTab` 迁移声明式设置 API 另立任务；后台独有的 `document.createElement`、因 D52 必需而保留的 `require()` 提示、CSS `!important` / `clip-path` / `text-decoration` lint，以及 Vault Enumeration / Clipboard / GitHub artifact attestations 三项 Recommendation（属运行时行为或 CI 策略取舍）。
+
 ## 附：已剔除的过程性记录
 
 以下条目只记录当时修了什么，未沉淀出跨期规则；对应行为已由正式文档或测试固化，故不在此复述。

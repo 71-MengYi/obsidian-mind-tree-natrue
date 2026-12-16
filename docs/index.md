@@ -88,10 +88,12 @@
 
 ## 6. 当前状态与未完成
 
+- **已上架**：Mind Tree Nature 已发布到 [Obsidian 社区目录](https://community.obsidian.md/plugins/mind-tree-nature)；当前 `1.3.2` 的自动审核为 **Completed（0 Error）**，`DEPENDENCIES Pass`、`BUILD VERIFICATION Pass`。应用内「浏览」列表由 Obsidian Bot 约每小时把目录镜像到 `obsidian-releases`，发布或修改 listing 后需等下一次镜像并刷新/重启 Obsidian 才能搜到（见 D53）。
 - **实现状态**：代码侧功能已按基线与决策实现，`npm run check` 与测试套件的通过标准见 `AGENTS.md` §1/§5。
-- **未做真实 Obsidian 人工验收**（反复出现在 2026-10/11 的记录里，需以代码现状复核）：小地图、版本历史、反向引用圆点/胶囊、Canvas 导出、移动端触摸、AI 供应商/OAuth、单服务器 MCP、MCP 修改审批（红绿 diff、悬浮勾叉、子树菜单、底栏与 `x/n` 导航）、分支引用内嵌视图、搜索面板、自定义标记视觉、资源图标与失效红色图标、右键「创建新思维树」。
+- **人工冒烟（2026-12-17）**：用户按冒烟清单回报通过（桌面与移动：启用、打开/编辑/保存、设置页、PNG/Markdown/Canvas 导出、版本历史、MCP 分区可见性）。以下细项仍未有逐项人工证据，需以代码现状复核：小地图、反向引用圆点/胶囊、移动端触摸、AI 供应商/OAuth 真实请求、单服务器 MCP、MCP 修改审批（红绿 diff、悬浮勾叉、子树菜单、底栏与 `x/n` 导航）、分支引用内嵌视图、搜索面板、自定义标记视觉、资源图标与失效红色图标、右键「创建新思维树」。
 - **未做真实同步环境验收**：跨设备自动采用外部版本、MCP 令牌跨设备固定。
 - **已知未完成**：跨文件节点关联（当前 `nodeLink` 仅同文档）；未决冲突改「内存 + 有界 localStorage」；「恢复上一次成功数据」命令；底部状态栏 `nodeLinked`；内嵌分支视图与 `MindTreeView` 的 DOM 运行时测试。
+- **审核告警（非阻塞，1.3.2 的 13 Warning / 19 Recommendation）**：D54 已清理 `globalThis`、裸定时器、未使用变量、`setDynamicTooltip` 等；剩余项为 `execCommand` 剪贴板回退、`setWarning()`（`setDestructive` 需 1.13.0 而 minAppVersion 为 1.8.7）、`MindTreeSettingTab` 未实现 `getSettingDefinitions()`（声明式设置 API 迁移）、后台的 `document.createElement` 与 `require()` 提示、CSS `!important`/`clip-path`/`text-decoration` lint，以及 Vault Enumeration / Clipboard / GitHub artifact attestations 三项 Recommendation（运行时行为或 CI 策略取舍）。本地 lint 基线为 0 errors / 4 warnings。
 - **受限沙箱**：`npm run build` 仍可能 `spawn EPERM`，发布前需在正常环境构建；测试替代命令见 `AGENTS.md` §5。
 
 > 以上待验收清单来自历史会话，完成一项就把它从这里删掉，并在对应验收章节留下证据。
