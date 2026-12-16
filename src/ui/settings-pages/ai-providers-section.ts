@@ -14,13 +14,17 @@
 import { getLanguage, Setting } from "obsidian";
 import type { App } from "obsidian";
 import { t } from "../../i18n";
+import {
+  hostClearInterval, hostClearTimeout, hostSetInterval, hostSetTimeout,
+  type HostIntervalHandle, type HostTimerHandle
+} from "../../host-timers";
 import type {
   AiProviderConfig,
   AiProviderPreset,
   AiSettingsPagePort,
   AiTestResult
 } from "../../services/ai/contracts";
-import type { AiProviderCardView, AiProviderConnectionKind } from "./ai-providers-view";
+import type { AiProviderCardView } from "./ai-providers-view";
 import { buildAiProvidersView } from "./ai-providers-view";
 import type { AiModelFormKind } from "../modals/ai-model-form-modal";
 
@@ -30,7 +34,7 @@ const DELETE_CONFIRM_MS = 5_000;
 const OAUTH_POLL_MS = 1_000;
 
 interface DeleteState {
-  readonly timer: ReturnType<typeof setTimeout>;
+  readonly timer: HostTimerHandle;
 }
 
 export class AiProvidersSection {
@@ -55,7 +59,7 @@ export class AiProvidersSection {
   /** Host failures that have no place in the resolved state snapshot. */
   private readonly oauthFailures = new Map<string, string>();
   private readonly oauthBusy = new Set<string>();
-  private readonly oauthPolls = new Map<string, ReturnType<typeof setInterval>>();
+  private readonly oauthPolls = new Map<string, HostIntervalHandle>();
   private destroyed = false;
 
   constructor(parent: HTMLElement, private readonly port: AiSettingsPagePort, private readonly app: App) {
@@ -81,9 +85,9 @@ export class AiProvidersSection {
   /** Every timer and poll belongs to this section; nothing may outlive it. */
   destroy(): void {
     this.destroyed = true;
-    for (const state of this.armedDeletes.values()) clearTimeout(state.timer);
+    for (const state of this.armedDeletes.values()) hostClearTimeout(state.timer);
     this.armedDeletes.clear();
-    for (const poll of this.oauthPolls.values()) clearInterval(poll);
+    for (const poll of this.oauthPolls.values()) hostClearInterval(poll);
     this.oauthPolls.clear();
   }
 
@@ -454,7 +458,7 @@ export class AiProvidersSection {
   private confirmDelete(key: string, run: () => Promise<void>): void {
     const armed = this.armedDeletes.get(key);
     if (armed === undefined) {
-      const timer = setTimeout(() => {
+      const timer = hostSetTimeout(() => {
         this.armedDeletes.delete(key);
         this.render();
       }, DELETE_CONFIRM_MS);
@@ -462,7 +466,7 @@ export class AiProvidersSection {
       this.render();
       return;
     }
-    clearTimeout(armed.timer);
+    hostClearTimeout(armed.timer);
     this.armedDeletes.delete(key);
     void run();
   }
@@ -521,13 +525,13 @@ export class AiProvidersSection {
     this.oauthBusy.add(providerId);
     this.oauthFailures.delete(providerId);
     this.render();
-    let poll: ReturnType<typeof setInterval> | undefined;
+    let poll: HostIntervalHandle | undefined;
     try {
       const start = await this.port.oauthBegin(providerId);
       if (start.mode !== "manual") {
         // The host is waiting on a browser/device callback; refresh the panel so
         // the device code it exposes becomes visible while we wait.
-        poll = setInterval(() => this.render(), OAUTH_POLL_MS);
+        poll = hostSetInterval(() => this.render(), OAUTH_POLL_MS);
         this.oauthPolls.set(providerId, poll);
         const status = await this.port.oauthComplete(providerId, {});
         if (status.state === "error") this.oauthFailures.set(providerId, status.message);
@@ -535,7 +539,7 @@ export class AiProvidersSection {
     } catch (error) {
       this.oauthFailures.set(providerId, describeError(error));
     } finally {
-      if (poll !== undefined) clearInterval(poll);
+      if (poll !== undefined) hostClearInterval(poll);
       this.oauthPolls.delete(providerId);
       this.oauthBusy.delete(providerId);
       this.render();
@@ -546,7 +550,7 @@ export class AiProvidersSection {
     this.port.oauthCancel(providerId);
     const poll = this.oauthPolls.get(providerId);
     if (poll !== undefined) {
-      clearInterval(poll);
+      hostClearInterval(poll);
       this.oauthPolls.delete(providerId);
     }
     this.oauthBusy.delete(providerId);

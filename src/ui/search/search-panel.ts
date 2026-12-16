@@ -46,8 +46,8 @@ export interface SearchPanelOptions {
 }
 
 const globalClock: SearchPanelClock = {
-  setTimeout: (handler, delay) => Number(globalThis.setTimeout(handler, delay)),
-  clearTimeout: (handle) => { globalThis.clearTimeout(handle); }
+  setTimeout: (handler, delay) => Number(window.setTimeout(handler, delay)),
+  clearTimeout: (handle) => { window.clearTimeout(handle); }
 };
 
 /** Prefer the element's own window so popout views keep their own timers. */

@@ -334,7 +334,6 @@ export class CustomMarkersSettingsPage implements SettingsPageObject {
      */
     const renderPicker = (): void => {
       if (!pickerList || !pickerEmpty || !pickerStatus) return;
-      const query = input.value.trim();
       const added = new Set(definitions().map((definition) => definition.value));
       pickerList.empty();
       for (const entry of EMOJI_CATALOG) {

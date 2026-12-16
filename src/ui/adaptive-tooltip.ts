@@ -12,7 +12,7 @@ export class AdaptiveTooltipController {
   private readonly cleanup = new DisposerBag();
   private readonly adopted = new Set<HTMLElement>();
   private readonly doc: Document;
-  private readonly win: Window & typeof globalThis;
+  private readonly win: Window & typeof window;
   private active?: HTMLElement;
   private tooltip?: HTMLElement;
   private text?: HTMLElement;

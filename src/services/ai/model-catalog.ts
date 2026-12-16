@@ -20,6 +20,7 @@ import {
 import { providerHeaders, resolveProviderBaseUrl } from "./normalize";
 import { presetOAuth, presetRequiresApiKey } from "./presets";
 import type { AiHttpPort, AiHttpResponse } from "./oauth";
+import { hostClearTimeout, hostSetTimeout, type HostTimerHandle } from "../../host-timers";
 
 export interface FetchChatModelIdsOptions {
   /** Per-request budget; defaults to 10 seconds. */
@@ -219,12 +220,12 @@ async function requestWithTimeout(
   options: FetchChatModelIdsOptions
 ): Promise<{ response?: AiHttpResponse; error?: string }> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_MODEL_CATALOG_TIMEOUT_MS;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: HostTimerHandle | undefined;
   try {
     const outcome = await Promise.race<AiHttpResponse | "timeout">([
       http.request({ url: request.url, method: "GET", headers: request.headers }),
       new Promise<"timeout">((resolve) => {
-        timer = setTimeout(() => resolve("timeout"), timeoutMs);
+        timer = hostSetTimeout(() => resolve("timeout"), timeoutMs);
       })
     ]);
     if (outcome === "timeout") {
@@ -234,7 +235,7 @@ async function requestWithTimeout(
   } catch (error) {
     return { error: describeError(error) };
   } finally {
-    if (timer !== undefined) clearTimeout(timer);
+    if (timer !== undefined) hostClearTimeout(timer);
   }
 }
 

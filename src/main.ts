@@ -1427,7 +1427,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
 }
 
 function copyViaTemporarySelection(text: string): boolean {
-  const container = document.body;
+  const container = activeDocument.body;
   if (!container) return false;
   const field = container.createEl("textarea", { cls: "mtn-copy-source-textarea" });
   field.value = text;
@@ -1437,7 +1437,7 @@ function copyViaTemporarySelection(text: string): boolean {
   container.appendChild(field);
   try {
     field.select();
-    return typeof document.execCommand === "function" && document.execCommand("copy");
+    return typeof activeDocument.execCommand === "function" && activeDocument.execCommand("copy");
   } catch {
     return false;
   } finally {

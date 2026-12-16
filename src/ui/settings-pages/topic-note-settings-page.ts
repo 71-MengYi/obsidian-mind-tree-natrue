@@ -29,7 +29,7 @@ export class TopicNoteSettingsPage implements SettingsPageObject {
         port.settings.templateFolder = value.trim(); await port.save();
       }));
     new Setting(parent).setName(t("settings.ignore.name")).setDesc(t("settings.ignore.desc"))
-      .addTextArea((text) => text.setPlaceholder(".obsidian/\n.trash/")
+      .addTextArea((text) => text.setPlaceholder(".trash/")
         .setValue(port.settings.ignoredPathPrefixes.join("\n")).onChange(async (value) => {
           port.settings.ignoredPathPrefixes = value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
           await port.save();

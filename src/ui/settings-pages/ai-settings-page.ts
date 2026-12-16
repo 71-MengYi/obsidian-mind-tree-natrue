@@ -1,5 +1,6 @@
 import { Setting } from "obsidian";
 import { t } from "../../i18n";
+import { hostClearTimeout, hostSetTimeout, type HostTimerHandle } from "../../host-timers";
 import {
   buildMcpPageModel,
   describeMcpStatus,
@@ -61,7 +62,7 @@ export class AiSettingsPage implements SettingsPageObject {
   private readonly copyFeedback: HTMLElement;
   private readonly notice: HTMLElement;
   private readonly providers: AiProvidersSection;
-  private copyFeedbackTimer?: ReturnType<typeof setTimeout>;
+  private copyFeedbackTimer?: HostTimerHandle;
 
   constructor(parent: HTMLElement, private readonly port: SettingsPagePort) {
     this.element = parent;
@@ -140,7 +141,7 @@ export class AiSettingsPage implements SettingsPageObject {
   destroy(): void {
     this.providers.destroy();
     if (this.copyFeedbackTimer === undefined) return;
-    clearTimeout(this.copyFeedbackTimer);
+    hostClearTimeout(this.copyFeedbackTimer);
     this.copyFeedbackTimer = undefined;
   }
 
@@ -313,8 +314,8 @@ export class AiSettingsPage implements SettingsPageObject {
 
   private setCopyFeedback(text: string): void {
     this.copyFeedback.setText(text);
-    if (this.copyFeedbackTimer !== undefined) clearTimeout(this.copyFeedbackTimer);
-    this.copyFeedbackTimer = setTimeout(() => {
+    if (this.copyFeedbackTimer !== undefined) hostClearTimeout(this.copyFeedbackTimer);
+    this.copyFeedbackTimer = hostSetTimeout(() => {
       this.copyFeedback.setText("");
       this.copyFeedbackTimer = undefined;
     }, COPY_FEEDBACK_MS);

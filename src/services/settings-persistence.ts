@@ -4,12 +4,13 @@
  * even when an earlier save is still waiting for I/O.
  */
 import { SerialTaskQueue } from "./serial-lane";
+import { hostClearTimeout, hostSetTimeout, type HostTimerHandle } from "../host-timers";
 
 export class SettingsPersistence<T> {
   private readonly lane = new SerialTaskQueue();
   private generation = 0;
   private disposed = false;
-  private retry?: ReturnType<typeof setTimeout>;
+  private retry?: HostTimerHandle;
   private retryAttempt = 0;
   private readFailed = false;
   private lastFailure?: unknown;
@@ -71,7 +72,7 @@ export class SettingsPersistence<T> {
         this.ports.failed(error, "write");
         this.lastFailure = error;
         const delay = Math.min(30_000, 1000 * 2 ** Math.min(this.retryAttempt++, 5));
-        this.retry = setTimeout(() => {
+        this.retry = hostSetTimeout(() => {
           this.retry = undefined;
           void this.write(value, generation);
         }, delay);
@@ -80,7 +81,7 @@ export class SettingsPersistence<T> {
   }
 
   private cancelRetry(): void {
-    if (this.retry !== undefined) clearTimeout(this.retry);
+    if (this.retry !== undefined) hostClearTimeout(this.retry);
     this.retry = undefined;
     this.retryAttempt = 0;
   }

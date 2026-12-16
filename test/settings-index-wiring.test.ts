@@ -142,7 +142,7 @@ test("the AI page mutates the one server only through named transitions", () => 
   assert.doesNotMatch(page, /refreshOpenLayouts/);
   // `Setting` listeners live inside the settings panel, which is dropped whole;
   // the only thing `destroy` owns is the copy-confirmation timer.
-  assert.match(page, /destroy\(\): void \{[\s\S]*?clearTimeout/);
+  assert.match(page, /destroy\(\): void \{[\s\S]*?[cC]learTimeout/);
 });
 
 test("the MCP stylesheet block stays namespaced and adds no colour styling", () => {

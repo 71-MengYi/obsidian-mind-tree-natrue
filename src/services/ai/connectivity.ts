@@ -22,6 +22,7 @@ import {
 import { providerHeaders, resolvePrimaryRequestUrl, resolveProviderBaseUrl } from "./normalize";
 import { presetOAuth, presetRequiresApiKey } from "./presets";
 import type { AiHttpPort, AiHttpRequest, AiHttpResponse } from "./oauth";
+import { hostClearTimeout, hostSetTimeout, type HostTimerHandle } from "../../host-timers";
 
 export interface AiConnectivityOptions {
   /** Total budget for one probe; defaults to 10 seconds. */
@@ -91,10 +92,6 @@ function isUnsupportedProvider(provider: AiProviderConfig): boolean {
   return provider.preset === "azure-openai" ||
     provider.preset === "amazon-bedrock" ||
     provider.apiType === "amazon-bedrock";
-}
-
-function unsupportedResult(): AiTestResult {
-  return { ok: false, message: UNSUPPORTED_MESSAGE };
 }
 
 function customHeaders(provider: AiProviderConfig): Record<string, string> {
@@ -340,13 +337,13 @@ async function executeProbe(
   const now = options.now ?? (() => Date.now());
   const timeoutMs = options.timeoutMs ?? DEFAULT_AI_CONNECTIVITY_TIMEOUT_MS;
   const startedAt = now();
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: HostTimerHandle | undefined;
 
   try {
     const outcome = await Promise.race<AiHttpResponse | "timeout">([
       http.request(prepared.request),
       new Promise<"timeout">((resolve) => {
-        timer = setTimeout(() => resolve("timeout"), timeoutMs);
+        timer = hostSetTimeout(() => resolve("timeout"), timeoutMs);
       })
     ]);
 
@@ -367,7 +364,7 @@ async function executeProbe(
   } catch (error) {
     return { ok: false, message: describeError(error) };
   } finally {
-    if (timer !== undefined) clearTimeout(timer);
+    if (timer !== undefined) hostClearTimeout(timer);
   }
 }
 

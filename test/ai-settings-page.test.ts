@@ -233,6 +233,14 @@ function evaluate(): Sandbox {
   const settings: TestSetting[] = [];
   const timers = new Map<number, () => void>();
   let nextTimerId = 1;
+  const schedule = (callback: () => void): number => {
+    const id = nextTimerId++;
+    timers.set(id, callback);
+    return id;
+  };
+  const cancel = (id: number): void => { timers.delete(id); };
+  // The section schedules on `window` so popout windows keep their own timers.
+  const window = { setTimeout: schedule, clearTimeout: cancel, setInterval: schedule, clearInterval: cancel };
   const document = new TestDocument();
   class SandboxSetting extends TestSetting {
     constructor(containerEl: TestElement) {
@@ -246,13 +254,10 @@ function evaluate(): Sandbox {
     obsidian: { getLanguage: () => "en", Setting: SandboxSetting, Modal: class {} },
     globals: {
       console,
+      window,
       // Fake timers: the copy confirmation must be cancellable by `destroy`.
-      setTimeout: (callback: () => void) => {
-        const id = nextTimerId++;
-        timers.set(id, callback);
-        return id;
-      },
-      clearTimeout: (id: number) => { timers.delete(id); }
+      setTimeout: schedule,
+      clearTimeout: cancel
     }
   });
   return { Page: exported["AiSettingsPage"] as PageConstructor, settings, timers, document };

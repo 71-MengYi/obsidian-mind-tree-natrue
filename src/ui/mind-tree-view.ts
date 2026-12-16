@@ -37,7 +37,7 @@ import {
   serializeMindTreeFile,
   type ParseMindTreeOptions
 } from "../format/document";
-import { buildLinkedResourcePath, classifyFile, linkedFileTitle } from "../format/resource-id";
+import { buildLinkedResourcePath, linkedFileTitle } from "../format/resource-id";
 import { t } from "../i18n";
 import { clamp } from "../numeric";
 import { createParseOptions } from "../settings-model";
@@ -2323,7 +2323,7 @@ export class MindTreeView extends TextFileView {
       selectedIds: this.selectedIds,
       editingNodeId: this.editingNodeId,
       editingDraftValue: this.editingNodeId ? this.editingDraftValue : undefined,
-      focusEditor: this.app.workspace.activeLeaf === this.leaf,
+      focusEditor: this.app.workspace.getActiveViewOfType(MindTreeView) === this,
       editingSelectionMode: this.editingSelectionMode,
       branchColorSlots: this.branchColorSlotByNodeId,
       foldDirections: this.foldDirectionByNodeId,
@@ -3719,11 +3719,16 @@ export class MindTreeView extends TextFileView {
       || this.fileAssociations.collecting || this.file?.path !== file.path) return;
     if (!options.force && (this.scannedFilePath === file.path || document.settings.collectionMode === "off")) return;
     this.scannedFilePath = file.path;
+    // The vault configuration folder is user-configurable, so never hardcode it.
+    const configDir = this.app.vault.configDir;
+    const ignoredPathPrefixes = configDir
+      ? [...this.plugin.settings.ignoredPathPrefixes, `${configDir}/`]
+      : this.plugin.settings.ignoredPathPrefixes;
     const candidates = this.plugin.resources.sameDirectoryCandidates(
       file,
       document,
       document.settings.recursiveScan,
-      this.plugin.settings.ignoredPathPrefixes
+      ignoredPathPrefixes
     );
     if (candidates.length === 0) {
       if (options.notifyWhenEmpty) new Notice(t("notice.noNewFilesToCollect"));

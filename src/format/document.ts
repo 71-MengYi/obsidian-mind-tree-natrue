@@ -466,7 +466,7 @@ function nodeToMachineData(node: MindTreeNode): Record<string, unknown> {
 }
 
 function decodeBase64(value: string): Uint8Array {
-  const binary = globalThis.atob(value);
+  const binary = typeof window === "undefined" ? atob(value) : window.atob(value);
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
@@ -476,7 +476,7 @@ function encodeBase64(value: Uint8Array): string {
   for (let offset = 0; offset < value.length; offset += chunkSize) {
     binary += String.fromCharCode(...value.subarray(offset, offset + chunkSize));
   }
-  return globalThis.btoa(binary);
+  return typeof window === "undefined" ? btoa(binary) : window.btoa(binary);
 }
 
 /**

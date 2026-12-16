@@ -23,6 +23,20 @@ import {
   type AiProviderConfig
 } from "./contracts";
 import { presetOAuth } from "./presets";
+import { hostClearTimeout, hostSetTimeout, type HostTimerHandle } from "../../host-timers";
+
+/** Prefer the Obsidian window; Node's test runner exposes the same Web APIs globally. */
+function hostCrypto(): Crypto {
+  return typeof window === "undefined" ? crypto : window.crypto;
+}
+
+function hostBase64Encode(binary: string): string {
+  return typeof window === "undefined" ? btoa(binary) : window.btoa(binary);
+}
+
+function hostBase64Decode(value: string): string {
+  return typeof window === "undefined" ? atob(value) : window.atob(value);
+}
 
 /* -------------------------------------------------------------------------- */
 /* OAuth client constants (ported from obsidian-yolo, MIT)                     */
@@ -262,7 +276,7 @@ function secondsToMs(value: unknown, fallbackMs: number): number {
 
 function randomToken(length: number): string {
   const bytes = new Uint8Array(length);
-  globalThis.crypto.getRandomValues(bytes);
+  hostCrypto().getRandomValues(bytes);
   let result = "";
   for (const byte of bytes) {
     result += PKCE_ALPHABET[byte % PKCE_ALPHABET.length] ?? "A";
@@ -273,12 +287,12 @@ function randomToken(length: number): string {
 function base64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return globalThis.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return hostBase64Encode(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 async function generatePkce(): Promise<PkceCodes> {
   const verifier = randomToken(43);
-  const digest = await globalThis.crypto.subtle.digest(
+  const digest = await hostCrypto().subtle.digest(
     "SHA-256",
     new TextEncoder().encode(verifier)
   );
@@ -292,7 +306,7 @@ function parseJwtPayload(token: string): Record<string, unknown> | undefined {
   try {
     const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
     const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
-    const parsed: unknown = JSON.parse(globalThis.atob(padded));
+    const parsed: unknown = JSON.parse(hostBase64Decode(padded));
     return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
       ? parsed as Record<string, unknown>
       : undefined;
@@ -373,14 +387,14 @@ function withTimeout<T>(
   fallback: T
 ): Promise<T> {
   return new Promise<T>((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), timeoutMs);
+    const timer = hostSetTimeout(() => resolve(fallback), timeoutMs);
     promise.then(
       (value) => {
-        clearTimeout(timer);
+        hostClearTimeout(timer);
         resolve(value);
       },
       () => {
-        clearTimeout(timer);
+        hostClearTimeout(timer);
         resolve(fallback);
       }
     );
@@ -428,7 +442,7 @@ const nodeCallbackServer: AiOAuthCallbackServerFactory = async (options) => {
         let server: import("node:http").Server | undefined;
         let settled = false;
         let resolveWait: ((result: AiOAuthCallbackResult) => void) | undefined;
-        let idleTimer: ReturnType<typeof setTimeout> | undefined;
+        let idleTimer: HostTimerHandle | undefined;
         const waitPromise = new Promise<AiOAuthCallbackResult>((res) => {
           resolveWait = res;
         });
@@ -436,7 +450,7 @@ const nodeCallbackServer: AiOAuthCallbackServerFactory = async (options) => {
         const finish = (result: AiOAuthCallbackResult): void => {
           if (settled) return;
           settled = true;
-          if (idleTimer !== undefined) clearTimeout(idleTimer);
+          if (idleTimer !== undefined) hostClearTimeout(idleTimer);
           resolveWait?.(result);
           server?.close();
         };
@@ -472,7 +486,7 @@ const nodeCallbackServer: AiOAuthCallbackServerFactory = async (options) => {
         });
         server.listen(port, options.bindHost, () => {
           // A forgotten flow must not hold the port forever.
-          idleTimer = setTimeout(() => finish({ error: "timeout" }), BROWSER_CALLBACK_TIMEOUT_MS);
+          idleTimer = hostSetTimeout(() => finish({ error: "timeout" }), BROWSER_CALLBACK_TIMEOUT_MS);
           resolve({
             redirectUri: `http://${options.redirectHost}:${port}${options.path}`,
             wait: () => waitPromise,
@@ -1351,20 +1365,20 @@ export function oauthStorageKey(providerId: string): string {
 function sleepFlow(flow: PendingOAuthFlow | undefined, ms: number): Promise<void> {
   return new Promise<void>((resolve) => {
     if (!flow) {
-      setTimeout(resolve, ms);
+      hostSetTimeout(resolve, ms);
       return;
     }
     if (flow.cancelled) {
       resolve();
       return;
     }
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: HostTimerHandle | undefined;
     const finish = (): void => {
-      if (timer !== undefined) clearTimeout(timer);
+      if (timer !== undefined) hostClearTimeout(timer);
       if (flow.wake === finish) flow.wake = undefined;
       resolve();
     };
-    timer = setTimeout(finish, ms);
+    timer = hostSetTimeout(finish, ms);
     flow.wake = finish;
   });
 }

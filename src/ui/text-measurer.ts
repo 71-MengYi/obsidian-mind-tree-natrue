@@ -136,7 +136,7 @@ function readNodeTextStyle(
     fontStyle: computed.fontStyle || fallback.fontStyle,
     fontWeight: computed.fontWeight || fallback.fontWeight,
     fontKerning: canvasFontKerning(computed.fontKerning, fallback.fontKerning),
-    fontStretch: canvasFontStretch(computed.fontStretch, fallback.fontStretch),
+    fontStretch: canvasFontStretch(computed.getPropertyValue("font-stretch"), fallback.fontStretch),
     fontVariantCaps: canvasFontVariantCaps(computed.fontVariantCaps, fallback.fontVariantCaps),
     letterSpacing: finiteNumber(computed.letterSpacing, fallback.letterSpacing),
     lineHeight: positiveNumber(computed.lineHeight, fallback.lineHeight),

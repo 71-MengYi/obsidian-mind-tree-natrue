@@ -83,7 +83,7 @@ export class MindMapSettingsPage implements SettingsPageObject {
       });
     new Setting(parent).setName(t("settings.nodeWrapWidth.name")).setDesc(t("settings.nodeWrapWidth.desc"))
       .addSlider((slider) => slider
-        .setLimits(MIN_NODE_WRAP_WIDTH, MAX_NODE_WRAP_WIDTH, 20).setDynamicTooltip()
+        .setLimits(MIN_NODE_WRAP_WIDTH, MAX_NODE_WRAP_WIDTH, 20)
         .setValue(normalizeNodeWrapWidth(port.settings.nodeWrapWidth)).onChange(async (value) => {
           port.settings.nodeWrapWidth = normalizeNodeWrapWidth(value);
           port.refreshOpenLayouts();

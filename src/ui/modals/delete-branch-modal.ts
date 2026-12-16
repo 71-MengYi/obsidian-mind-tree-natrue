@@ -68,7 +68,7 @@ export class DeleteBranchModal extends Modal {
     const ownerDocument = card.ownerDocument;
     const detail = ownerDocument.body.createDiv({ cls: "mtn-delete-summary-detail", attr: { id: detailId, role: "tooltip" } });
     this.floatingDetails.push(detail);
-    detail.createEl("div", { cls: "mtn-delete-summary-detail-title", text: detailTitle });
+    detail.createDiv({ cls: "mtn-delete-summary-detail-title", text: detailTitle });
     const list = detail.createEl("ul");
     for (const entry of entries) list.createEl("li", { text: entry });
     return { trigger: card, detail };

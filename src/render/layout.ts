@@ -11,9 +11,7 @@ import type {
   ResolvedMindTreeConnectionStyle
 } from "../types";
 import {
-  estimateFallbackTextWidth,
   fallbackNodeTextMeasurer,
-  fallbackNodeTextStyle,
   type NodeTextMeasurer
 } from "./text-measurer";
 import {

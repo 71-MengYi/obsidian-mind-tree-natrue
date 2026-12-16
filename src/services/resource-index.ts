@@ -14,6 +14,7 @@ import { filesInTemplateFolder, TemplateFileService } from "./template-files";
 import { ResourceCatalog, type ResourceIndexProgress, type ResourceIndexReport } from "./resource-catalog";
 import type { IndexedResource } from "./local-resource-cache";
 import { t } from "../i18n";
+import { hostSetTimeout } from "../host-timers";
 export type { IndexedResource } from "./local-resource-cache";
 export type { ResourceIndexProgress, ResourceIndexReport } from "./resource-catalog";
 
@@ -70,7 +71,7 @@ export class ResourceIndexService {
       file: (path) => this.app.vault.getFileByPath(path) ?? undefined,
       read: (file) => this.app.vault.read(file),
       changed: onChanged,
-      yield: () => new Promise((resolve) => setTimeout(resolve, 0))
+      yield: () => new Promise((resolve) => hostSetTimeout(resolve, 0))
     }, initialEntries);
     this.templateFileService = new TemplateFileService<TFile>({
       exists: (path) => Boolean(this.app.vault.getAbstractFileByPath(path)),
@@ -285,7 +286,7 @@ export class ResourceIndexService {
       if (!isCurrent()) return cancelled();
       progress({ phase: "associate", completed: index + 1, total: selected.length });
       // Real Vault I/O naturally yields; a warm in-memory/WebView cache may not.
-      if ((index + 1) % 16 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      if ((index + 1) % 16 === 0) await new Promise<void>((resolve) => hostSetTimeout(resolve, 0));
     }
     progress({ phase: "finish", completed: selected.length, total: selected.length });
     const final = await this.catalog.rebuild(false);

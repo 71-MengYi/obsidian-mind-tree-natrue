@@ -31,8 +31,9 @@ const ROOT_TITLE = "新建思维树";
 export const DEFAULT_NODE_TITLE = "未命名节点";
 
 export function createId(): string {
-  if (typeof globalThis.crypto?.randomUUID === "function") {
-    return globalThis.crypto.randomUUID();
+  const webCrypto = typeof window === "undefined" ? undefined : window.crypto;
+  if (webCrypto && typeof webCrypto.randomUUID === "function") {
+    return webCrypto.randomUUID();
   }
 
   const random = Math.random().toString(16).slice(2);

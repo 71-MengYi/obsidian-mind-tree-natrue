@@ -17,7 +17,6 @@ export class BasicSettingsPage implements SettingsPageObject {
       .setName(t("settings.autosave.name"))
       .addSlider((slider) => slider
         .setLimits(250, 2_000, 250)
-        .setDynamicTooltip()
         .setValue(port.settings.autosaveDelayMs)
         .onChange(async (value) => {
           port.settings.autosaveDelayMs = value;

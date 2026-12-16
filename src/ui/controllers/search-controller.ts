@@ -4,9 +4,7 @@ import { MindTreeSearchPanel } from "../search/search-panel";
 import {
   buildSearchCandidates,
   buildSearchParentIndex,
-  nodeAncestorIds,
-  normalizeSearchPath,
-  resolveSearchMarkdownFiles
+  nodeAncestorIds
 } from "../search/search-payload";
 import {
   readSearchFiles,

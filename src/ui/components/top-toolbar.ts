@@ -52,7 +52,7 @@ export class TopToolbar extends DisposableUiObject {
     this.addSeparator();
     this.addButton("maximize", labels.fit, () => actions.fit());
     this.addButton("minus", labels.zoomOut, () => actions.zoomOut());
-    this.zoomElement = this.element.createEl("span", { cls: "mtn-zoom-label", text: "100%" });
+    this.zoomElement = this.element.createSpan({ cls: "mtn-zoom-label", text: "100%" });
     this.zoomElement.dataset.role = "zoom";
     this.addButton("plus", labels.zoomIn, () => actions.zoomIn());
     this.addButton("search", labels.search, () => actions.search());

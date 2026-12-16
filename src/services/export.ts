@@ -27,8 +27,7 @@ import {
   NODE_HORIZONTAL_INSETS,
   NODE_HORIZONTAL_PADDING,
   NODE_VERTICAL_INSETS,
-  NODE_VERTICAL_PADDING,
-  wrapNodeTitle
+  NODE_VERTICAL_PADDING
 } from "../render/layout";
 import { readableTextColor } from "../render/color";
 import { getBranchColorSlots } from "../render/presentation";

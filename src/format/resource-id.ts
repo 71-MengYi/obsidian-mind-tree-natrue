@@ -91,7 +91,8 @@ export function linkedFileTitle(path: string): string {
 
 export function createShortResourceId(): string {
   const bytes = new Uint8Array(NON_MARKDOWN_RESOURCE_ID_LENGTH);
-  globalThis.crypto?.getRandomValues?.(bytes);
+  const webCrypto = typeof window === "undefined" ? undefined : window.crypto;
+  webCrypto?.getRandomValues?.(bytes);
   if (bytes.every((value) => value === 0)) {
     const fallback = createId().replace(/-/g, "");
     for (let index = 0; index < bytes.length; index += 1) {

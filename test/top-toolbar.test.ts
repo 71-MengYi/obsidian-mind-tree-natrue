@@ -19,6 +19,7 @@ class TestElement extends EventTarget {
     return child;
   }
   createDiv(_className: string): TestElement { return this.createEl("div"); }
+  createSpan(options: { cls?: string; text?: string; attr?: Record<string, string> } = {}): TestElement { return this.createEl("span", options); }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; }
   setText(text: string): void { this.text = text; }
   remove(): void {}

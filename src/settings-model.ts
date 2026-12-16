@@ -90,7 +90,7 @@ export const DEFAULT_SETTINGS: MindTreeSettings = {
   templateFolder: "",
   newNoteFolder: "",
   newNoteDefaultContent: "",
-  ignoredPathPrefixes: [".obsidian/", ".trash/"],
+  ignoredPathPrefixes: [".trash/"],
   ignoredFileBadgeExtensions: [],
   fileExtensionBadgeAliases: {},
   titleSync: true,
