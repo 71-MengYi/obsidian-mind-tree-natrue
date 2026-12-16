@@ -72,11 +72,11 @@ mind-tree-nature/
 ├── styles.css                  ★ 全插件唯一样式表（90 KB，被 test/styles.test.ts 静态断言）
 ├── manifest.json               ★ 插件元数据与**发布版本号**
 ├── versions.json               版本 → Obsidian 最低版本映射（提交社区目录用）
-├── package.json               脚本与依赖（scripts: build/dev/check/test）
+├── package.json               脚本与依赖（scripts: build/dev/check/lint/test）
 ├── tsconfig.json               strict + noUncheckedIndexedAccess，include = src/**、test/**
 ├── esbuild.config.mjs          打包配置（entry=src/main.ts，cjs，external=obsidian/electron/codemirror…）
 ├── package-lock.json           npm 锁文件（CI 使用）
-├── README.md / README.en.md    用户文档（中文 / 英文，改用户可见行为要同步两份）
+├── README.md / README.zh-CN.md 用户文档（英文为主 / 中文，改用户可见行为要同步两份）
 ├── LICENSE                     MIT
 ├── THIRD_PARTY_NOTICES.md      第三方声明（主题与部分布局改编自 Light Mindmap）
 ├── .gitignore                  忽略 node_modules/、main.js、*.map、coverage/、data.json、pending-conflicts、.mtn-test-build/
@@ -278,7 +278,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 | `docs/quality/testing.md` | 13 | 单元/集成/视觉手工测试策略 | 补测试、排查测试环境 |
 | `docs/quality/acceptance.md` | 14、17 | **25 条 P0 验收标准** + MCP/模型提供商/设置与索引隔离验收 | 判断"做完没有"、交付前 |
 | `docs/quality/roadmap.md` | 15 | 里程碑 M1–M4 | 规划大块工作 |
-| `docs/history/decisions.md` | D1–D49 | **决策记录**：仍然约束未来实现的设计取舍、理由、落点与约束（按领域分类，不按日期） | 动关键路径前查对应 D 条目 |
+| `docs/history/decisions.md` | D1–D52 | **决策记录**：仍然约束未来实现的设计取舍、理由、落点与约束（按领域分类，不按日期） | 动关键路径前查对应 D 条目 |
 | `docs/archive/search-sidebar-spec.md` | — | 已交付的搜索窗口并行开发契约（归档，非基线，不再维护） | 仅追溯历史 |
 
 > 文档与代码不一致时：**以 `docs/` 为实现基线**，改代码对齐；若确认需求变更，先改 `docs/` 再改代码。
@@ -392,7 +392,7 @@ src/domain/ + types.ts 纯数据与树操作（可脱离 Obsidian 独立测试�
 - **导入**：相对路径（无路径别名），测试从 `../src/xxx` 导入。
 - **样式**：全部写在根 `styles.css`，类名带 `mtn-` 前缀，使用 Obsidian CSS 变量适配浅色/深色/高对比；不写内联样式，不做全局选择器污染宿主。
 - **依赖**：不轻易新增 npm 依赖——任何 `dependencies` 都会进 bundle 且受体积上限约束；确需引入时说明理由并检查 `external` 列表与 `THIRD_PARTY_NOTICES.md`。
-- **注释/文档同步**：行为、格式、交互变化时同步更新对应 `docs/` 章节；用户可见变化同步 `README.md` 与 `README.en.md`。
+- **注释/文档同步**：行为、格式、交互变化时同步更新对应 `docs/` 章节；用户可见变化同步 `README.md`（英文）与 `README.zh-CN.md`。
 
 ---
 

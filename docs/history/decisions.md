@@ -383,7 +383,7 @@
 
 - **决定**：删除 `src/services/updates/**`、更新弹窗与设置页分区、`autoCheckUpdates` 设置、`updateRuntime`/`UpdateActivity` 的暂停与基线机制以及对应的 i18n 与测试；更新只通过手动替换三个文件、BRAT 或 Obsidian 社区目录完成。
 - **为什么**：Obsidian 社区目录的 Developer policies 明确禁止插件「Install or update themselves or their dependencies」。原内置更新器会从 GitHub Releases 下载并替换插件目录里的 `main.js`/`manifest.json`/`styles.css`，再经私有 `app.plugins` 热重载自身，属于自动审核必拒的硬红线；默认关闭、校验与回滚都不能豁免。移除后同时去掉了对 `app.plugins` 的依赖和更新期间冻结视图的运行时状态。
-- **落点**：`docs/architecture/technical-design.md` §9/§12.3；`README.md`、`README.en.md`；`src/main.ts`、`src/ui/mind-tree-view.ts`、`src/settings-model.ts`、`src/plugin-data.ts`、`src/i18n/catalog.ts`、`styles.css`。
+- **落点**：`docs/architecture/technical-design.md` §9/§12.3；`README.md`、`README.zh-CN.md`；`src/main.ts`、`src/ui/mind-tree-view.ts`、`src/settings-model.ts`、`src/plugin-data.ts`、`src/i18n/catalog.ts`、`styles.css`。
 - **约束**：不要再恢复任何"插件写自己的程序文件并重载自身"的能力；不要使用 `app.plugins` 等 Obsidian 私有 API；网络请求只保留用户显式触发的 AI/MCP/OAuth 通道。
 
 ## 附：已剔除的过程性记录

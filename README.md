@@ -1,221 +1,269 @@
 ![Mind Tree Nature](assets/mind-tree-nature-header.png)
 
-[中文](README.md) | [English](README.en.md)
-
 # Mind Tree Nature
 
-> 让你的笔记结构随思维自然成型。
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-Mind Tree Nature 是一款**离线优先**的 Obsidian 思维导图插件。它以 `.mtn.md` 文件为载体，在自定义视图里组织笔记、文本、图片、附件和网页链接，同时始终保留一份普通 Markdown 编辑器和 AI 都能直接读取的无序列表大纲。
+> Turn your notes into an offline-first mind map with five layouts, ten themes, and a plain Markdown outline that stays readable.
 
-- **五种布局**：均衡、向右、向左、树形、放射
-- **十套主题**：明暗自适应，十二色按一级分支循环
-- **桌面端与移动端**均可使用，触屏手势完整支持
-- **界面双语**：简体中文 / English，跟随 Obsidian 界面语言
-- **本地版本历史**（可排除同步）、**笔记反向引用**圆点、**PNG / Markdown / Canvas** 整树导出
+Mind Tree Nature is an **offline-first** mind map plugin for Obsidian. It uses `.mtn.md` files to organize notes, text, images, attachments, and web links in a custom view — while always keeping a plain Markdown outline that any editor or AI tool can read directly.
 
-## 设计理念
+- **Five layouts**: balanced, right, left, tree, radial
+- **Ten themes**: light/dark adaptive, with twelve branch colors cycling in order
+- **Desktop and mobile**, with full touch gesture support
+- **Bilingual UI**: Simplified Chinese / English, following your Obsidian language
+- **Local version history** (sync-excludable), **note backlinks** as reference dots, and **PNG / Markdown / Canvas** whole-tree export
 
-**结构归导图，内容归文件。** 插件不试图替代 Markdown，而是给已有的库加一层可视化组织：导图负责层级与顺序，`.md` 文件依旧负责内容本身。即使以后停用插件，你的笔记仍然完整可读。
+## Screenshots
 
-**一份文件，三种读法。** `.mtn.md` 的可读部分是标准无序列表大纲；AI 工具读到明确提示后无需继续解析压缩区；插件自身则用文件末尾的 gzip + Base64 数据块作为权威数据源。保存时由机器数据重新生成大纲，两者不会各说各话。
+![Mind map view](assets/main-view.png)
 
-**引用要稳，重命名不慌。** 关联文件依靠稳定资源 ID，而不是易碎的路径字符串；重命名或移动文件后引用能够被修复。节点标题与文件名默认双向同步——改标题就是改文件名。
+![Theme preview](assets/themes-markers.png)
 
-**离线优先，数据自有。** 不发送遥测，不上传库内容，不依赖任何第三方服务。网页链接只保存标题、地址和可选图标，绝不在后台抓取正文。
+![Reviewing staged MCP changes](assets/mcp-review.png)
 
-**只做好有序树。** 首个版本刻意不做自由画布、流程图和任意图结构（只把有序树导出为 `.canvas`），也不做多人协作与服务端同步——同步交给你已经在用的方案。
+## Design philosophy
 
-## 安装
+**The map owns structure; files own content.** The plugin does not try to replace Markdown — it adds a visual organization layer on top of your existing vault. The map handles hierarchy and order; your `.md` files still hold the content itself. Disable the plugin tomorrow and your notes remain fully readable.
 
-**环境要求**：Obsidian **1.8.7** 或更高版本。
+**One file, three readers.** The human-readable part of a `.mtn.md` is a standard unordered-list outline. An AI tool hits an explicit instruction and stops before the compressed block. The plugin itself treats the gzip + Base64 payload at the end of the file as the authoritative source. On save, the outline is regenerated from machine data, so the two can never drift apart.
 
-### 手动安装（推荐）
+**References should be stable, not fragile.** Linked files are tracked by stable resource IDs rather than brittle path strings, so references survive renames and moves. Node titles and file names stay in sync both ways by default — renaming a node renames the file.
 
-1. 打开 [Releases](https://github.com/71-MengYi/obsidian-mind-tree-natrue/releases/latest) 页面，从最新版本的 **Assets** 中下载三个文件：
+**Offline first, your data stays yours.** No telemetry, no vault uploads, no bundled remote service. Optional model providers and the local MCP server stay off until you configure them; web links store only a title, an address, and an optional icon, and page content is never fetched in the background.
+
+**Do one thing well: ordered trees.** The first release deliberately omits free-form canvases, flowcharts, and arbitrary graph structures (an ordered tree can only be *exported* to `.canvas`) — and leaves collaboration and server-side sync to whatever solution you already use.
+
+## Installation
+
+**Requirement**: Obsidian **1.8.7** or newer.
+
+### Install from Community plugins
+
+Once the plugin is listed in the Obsidian Community directory:
+
+1. Open **Settings → Community plugins**.
+2. Turn off **Restricted mode** if it is still on.
+3. Click **Browse**, search for **Mind Tree Nature**, and click **Install**.
+4. Click **Enable**.
+
+*(If the plugin is not in the directory yet, use manual install or BRAT below.)*
+
+### Manual install
+
+1. Open the [Releases](https://github.com/71-MengYi/obsidian-mind-tree-natrue/releases/latest) page and download three files from the latest release's **Assets**:
    - `main.js`
    - `manifest.json`
    - `styles.css`
 
-   > 注意：不要下载 `Source code (zip)` / `Source code (tar.gz)`，那不是插件本体。
+   > Do not download `Source code (zip)` or `Source code (tar.gz)` — those are not the plugin.
 
-2. 在你的库中创建目录 `<vault>/.obsidian/plugins/mind-tree-nature/`。目录名必须与插件 ID 一致，即 `mind-tree-nature`。`.obsidian` 是隐藏目录，需要先开启显示隐藏文件。
-3. 把刚下载的三个文件放进该目录，三者必须同级。
-4. 重启 Obsidian，或在「设置 → 第三方插件」中点击刷新按钮重新加载插件列表。
-5. 关闭**受限模式**，在第三方插件列表中找到并启用 **Mind Tree Nature**。
+2. Create the folder `<vault>/.obsidian/plugins/mind-tree-nature/` inside your vault. The folder name must match the plugin ID exactly: `mind-tree-nature`. `.obsidian` is hidden, so enable hidden files first.
+3. Put all three downloaded files in that folder, side by side.
+4. Restart Obsidian, or click the refresh button under **Settings → Community plugins** to reload the plugin list.
+5. Turn off **Restricted mode**, then find and enable **Mind Tree Nature** in the community plugins list.
 
-**移动端**：把三个文件放进库内同一路径即可，可借助系统文件管理器或你正在使用的同步方案。
+**On mobile**: place the same three files at the same path inside your vault, using a file manager or whatever sync solution you already run.
 
-### 通过 BRAT 安装
+### Install via BRAT
 
-已安装 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 时，可以直接添加本仓库，由 BRAT 负责安装与后续更新：
+If you use [BRAT](https://github.com/TfTHacker/obsidian42-brat), add this repository and let BRAT handle installation and future updates:
 
 ```
 71-MengYi/obsidian-mind-tree-natrue
 ```
 
-### 更新
+### Updates
 
-本插件不包含自更新功能，更新方式取决于你的安装方式：
+The plugin does not update itself. How you update depends on how you installed it:
 
-- **手动安装**：从 [Releases](https://github.com/71-MengYi/obsidian-mind-tree-natrue/releases/latest) 下载最新的 `main.js`、`manifest.json`、`styles.css`，覆盖 `.obsidian/plugins/mind-tree-nature/` 中的同名文件后重启 Obsidian。
-- **BRAT**：在 BRAT 中检查并更新。
-- **社区插件目录**（上架后）：在 Obsidian 的第三方插件列表中更新。
+- **Manual install**: download the latest `main.js`, `manifest.json`, and `styles.css` from [Releases](https://github.com/71-MengYi/obsidian-mind-tree-natrue/releases/latest), replace the files in `.obsidian/plugins/mind-tree-nature/`, and restart Obsidian.
+- **BRAT**: check for and install updates from BRAT.
+- **Community plugins directory** (once listed): update from Obsidian's Community plugins settings.
 
-更新只替换上述三个程序文件，**不会改动你的笔记和 `data.json`**。
+An update replaces only those three program files and **never touches your notes or `data.json`**.
 
-## 快速上手
+## Platform support
 
-### 1. 新建一棵思维树
+Mind Tree Nature runs on desktop (Windows, macOS, Linux) and mobile (iOS, Android) with the same file format and the same editing features. A few optional features rely on desktop APIs and are disabled on mobile:
 
-命令面板（`Ctrl/Cmd + P`）运行 **Mind Tree Nature: 新建思维树**，填写标题与保存目录。
+| Feature | Desktop | Mobile |
+| --- | --- | --- |
+| Mind tree editing, layouts, themes, exports, version history, backlinks | ✓ | ✓ |
+| Local MCP server (`127.0.0.1`) | ✓ | — |
+| Browser OAuth sign-in for model providers (loopback callback) | ✓ | — (paste a manual token instead) |
+| Open a linked file with the system default app | ✓ | — |
 
-文件以 `.mtn.md` 扩展名保存，之后**打开这个文件就会自动进入导图视图**——插件有意不提供打开其 Markdown 源码的操作，因为大纲只是机器数据的投影。
+On mobile the AI settings page still opens, but the MCP section shows a desktop-only notice and the OAuth buttons are disabled; syncing a `data.json` with MCP enabled to a phone does not start the server.
 
-新建或打开导图的第一个画面，会以 100% 缩放把根节点精确居中并选中，不需要你手动寻找位置。
+## Quick start
 
-### 2. 长节点
+### 1. Create a mind tree
 
-选中节点后直接按键，不用去找按钮：
+Run **Mind Tree Nature: Create new mind tree** from the command palette (`Ctrl/Cmd + P`) and choose a title and folder.
 
-| 按键 | 作用 |
+The file is saved with the `.mtn.md` extension, and **opening it takes you straight into the map view**. The plugin intentionally offers no action for opening its Markdown source, because the outline is only a projection of machine data.
+
+The first view of any new or reopened map centers the root node exactly at 100% zoom and selects it — no hunting for your place.
+
+### 2. Grow nodes
+
+Select a node and just use the keyboard — no button hunting:
+
+| Keys | Action |
 | --- | --- |
-| `Enter` | 在下方添加同级节点 |
-| `Shift + Enter` | 在上方添加同级节点 |
-| `Tab` | 添加子节点 |
-| `Shift + Tab` | 插入父节点 |
-| `空格` | 编辑节点标题 |
-| `↑` `↓` | 在兄弟节点间移动 |
-| `←` `→` | 在父节点与第一个子节点间移动 |
-| `Delete` / `Backspace` | 删除所选分支 |
-| `Ctrl/Cmd + ↑` / `↓` | 在同级中上移 / 下移 |
-| `Ctrl/Cmd + C` / `X` / `V` | 复制 / 剪切 / 粘贴分支 |
-| `Ctrl/Cmd + A` | 选择所有可见节点 |
-| `Ctrl/Cmd + Z` / `Ctrl/Cmd + Shift + Z` | 撤销 / 重做 |
-| `Ctrl/Cmd + E` | 为当前节点创建 Markdown 笔记并关联 |
-| `Ctrl/Cmd + S` | 立即保存并更新 Markdown 大纲 |
-| `Ctrl/Cmd + F` | 打开右侧搜索窗口 |
-| `Escape` | 取消编辑或拖拽 |
+| `Enter` | Add a sibling below |
+| `Shift + Enter` | Add a sibling above |
+| `Tab` | Add a child node |
+| `Shift + Tab` | Insert a parent node |
+| `Space` | Edit the node title |
+| `↑` `↓` | Move between sibling nodes |
+| `←` `→` | Move between parent and first child |
+| `Delete` / `Backspace` | Delete the selected branch |
+| `Ctrl/Cmd + ↑` / `↓` | Move the node up / down among its siblings |
+| `Ctrl/Cmd + C` / `X` / `V` | Copy / cut / paste a branch |
+| `Ctrl/Cmd + A` | Select all visible nodes |
+| `Ctrl/Cmd + Z` / `Ctrl/Cmd + Shift + Z` | Undo / redo |
+| `Ctrl/Cmd + E` | Create a Markdown note for this node and link it |
+| `Ctrl/Cmd + S` | Save now and update the Markdown outline |
+| `Ctrl/Cmd + F` | Open the search window on the right |
+| `Escape` | Cancel editing or dragging |
 
-macOS 上把 `Ctrl` 换成 `Cmd`。视图左上角的圆形问号按钮内有同一份完整列表。
+On macOS, use `Cmd` instead of `Ctrl`. The round question-mark button at the view's top-left shows the same reference.
 
-`Ctrl/Cmd + F` 或工具栏的**搜索**按钮在视图右侧打开搜索窗口：窗口常驻、失焦不关闭，用右上角 `×` 或 `Esc` 关闭；输入框右侧实时显示命中数量，下方卡片逐条列出命中的节点名、文件名与已关联 Markdown 文件的正文（思维树 `.mtn.md` 不解析正文，为控制开销每次搜索对文件正文有数量与体积上限）。同一卡片的多段命中用分割线分隔，每段单行显示、首尾截断处省略并高亮关键字；点击卡片标题跳到节点并聚焦节点中心，点击内容行直接打开文件并把光标定位到对应行。
+`Ctrl/Cmd + F` or the toolbar's **Search** button opens the search window on the right of the view: the window stays open and **does not close when it loses focus** — close it with the `×` in its top-right corner or with `Esc`. A live hit count sits to the right of the input, and cards below list matches from node names, file names and the content of **linked Markdown files** (mind-tree `.mtn.md` files are not content-searched; each search caps how many files and how much text it reads, so a few hits may be missed without ever blocking the UI). Multiple hits inside one card are separated by rules, each hit stays on one line, is ellipsized at both ends and has its keyword highlighted. Click a card title to jump to that node and center it in the view; click a content row to open the file with the cursor at that line.
 
-视图右下角还有一个**小地图**：它把整棵树缩略显示，并用一个指示框标出当前可见的画布区域——树越大，指示框相对越小；当整棵树大于画布后，继续放大也会让指示框变小。点击或拖动小地图即可把画布快速跳到对应位置（缩放不变），配色跟随当前树主题。小地图默认开启，可在「设置 → Mind Tree Nature → 基础设置 → 小地图」关闭，切换后已打开的导图立即生效。
+A **minimap** sits in the bottom-right corner of the view: it renders the whole tree scaled down and marks the currently visible part of the canvas with an indicator window — the bigger the tree, the smaller that window; and once the tree is larger than the view, zooming in shrinks it further. Click or drag inside the minimap to jump the canvas to that position without changing zoom; its colors follow the current theme. The minimap is on by default and can be turned off under **Settings → Mind Tree Nature → Basic settings → Minimap**; maps that are already open update immediately when you toggle it.
 
-左下角保存按钮旁还有**版本历史**：每次正常保存真正写盘成功后，插件会把当时的源文本另存到库根 `.mind-tree-nature-data/snapshots/`（不是笔记文件的一部分、不是 `.obsidian`、也不是插件 `data.json`），同一份内容自动去重，每棵树保留最近 30 份，单份上限 8 MiB。点开弹窗，左侧按时间列出节点数与大小，右侧只读预览，底部「恢复此版本」恢复整棵树并只产生一次可撤销操作，按 `Ctrl/Cmd + Z` 可以撤回。建议在同步工具里排除 `.mind-tree-nature-data/`，避免历史版本随笔记同步到其他设备。
+Next to Save in the bottom-left status bar is **Version history**: after each real write from the normal save pipeline, the source text that was written is also saved under the vault-root `.mind-tree-nature-data/snapshots/` folder (not part of the note file, not in `.obsidian`, and not in the plugin's `data.json`). Identical content is deduplicated, each tree keeps the latest 30 versions, and one version is capped at 8 MiB. The dialog lists time, node count and size on the left, shows a read-only preview on the right, and **Restore this version** replaces the whole tree as a single undoable action — press `Ctrl/Cmd + Z` to undo it. We recommend excluding `.mind-tree-nature-data/` in your sync tool so version history does not travel with your notes.
 
-### 3. 把笔记挂到树上
+### 3. Attach notes to the tree
 
-- `Ctrl/Cmd + E`：为未关联的节点创建一篇 Markdown 笔记并自动关联。新笔记的打开位置可在设置中选择右侧拆分、新标签页、当前标签页或新窗口。
-- 节点右键菜单 →**从此创建** →**创建 TaskNote**（子菜单第二项）：为未关联节点调用 [TaskNotes](https://github.com/callumalpass/tasknotes) 插件的运行时 API 创建一条任务笔记，并**自动移动到当前思维树所在目录**后再关联（思维树在仓库根目录时就放在根目录）。TaskNotes 决定文件名与任务字段，本插件只提供节点标题、用 `tasks.move` 放到树目录并建立关联；目标目录已有同名文件等移动失败时，保留并关联 TaskNotes 原位置的文件并提示路径。未安装、未启用或版本不支持 `tasks.move` 时，点击只提示安装/更新地址，不创建任何文件；之后启用或更新 TaskNotes 无需重载本插件。
-- 节点右键菜单第一项 →**关联已有文件**：检索库内除当前思维树自身外的全部文件。
-- 节点右键菜单 →**从此创建** →**创建新思维树**：以节点当前文本为名，在当前思维树所在目录下自动创建同名子文件夹（`<树目录>/<节点标题>/<节点标题>.mtn.md`），新建一棵根节点同名的思维树并关联到该节点；文件夹名与树文件名始终一致，同名文件已存在时依次用 ` 2`、` 3`，不覆盖。创建过程不切换当前视图，节点尾部会出现思维树徽标，点击即可打开新树。
-- 节点右键菜单 →**链接网页**：填写网址（只接受 `http` / `https`）与标题；标题默认填入该节点当前文本，留空时使用网站域名。
-- 关联完成后，节点尾部会出现一个灰色**打开图标**，图标随资源类型变化：笔记显示笔记图标、其他思维树显示分叉图标、网页显示地球图标、图片显示图片图标、Canvas 显示 Obsidian 官方的看板图标，音视频 / 压缩包 / 代码 / 表格与 PDF、Office、纯文本各有对应图标，认不出后缀的文件显示通用文件图标。图标只根据节点里已保存的资源信息推导，不读取文件内容，关联文件暂时缺失也不会改变它。
-- 如果资源已经无法打开（网址非法，或关联文件已在仓库里找不到），该图标会变成**红色断开链接**图标，鼠标悬浮读屏会提示“关联资源已失效”，点击只给出提示、不打开任何东西；资源恢复（例如把文件放回仓库）后自动变回原图标。
-- **文件收集**：视图左上角菜单里的「文件收集」决定如何处理思维树旁尚未关联的文件，可选「关闭 / 每次询问 / 添加到一级末尾 / 添加到收集节点」；左下角状态栏的扫描按钮可随时手动扫描当前文件夹中的新增文件。
-- **主题预览**：在视图左上角菜单里打开「主题」，把鼠标停在某个主题选项上，选项旁会弹出一个小预览窗口，用示例节点实时显示该主题的配色与连线效果；移到其他选项立即切换，移开就消失。
-- 也可以直接把文件从库中或系统里**拖进画布**，剪贴板图片同样支持。
+- `Ctrl/Cmd + E`: create a Markdown note for an unlinked node and link it automatically. New notes can open in a right split, a new tab, the current tab, or a new window — your choice in settings.
+- Node context menu → **Create from here** → **Create TaskNote** (second submenu row): create a task note for an unlinked node through the [TaskNotes](https://github.com/callumalpass/tasknotes) runtime API, then **move it into the mind tree's own folder** before linking it (the vault root when the tree sits there). TaskNotes owns the file name and task fields; this plugin supplies the node title, places the note with `tasks.move` and links it. If the move fails (for example a same-named file already exists in the tree folder), the note stays where TaskNotes created it and is still linked, with a notice showing the real path. When TaskNotes is not installed/enabled or lacks `tasks.move`, clicking only shows the install/update address and creates nothing; enabling or updating TaskNotes later needs no reload of this plugin.
+- Node context menu, first row → **Link existing file**: search every file in the vault except the current mind tree itself.
+- Node context menu → **Create from here** → **Create new mind tree**: named after the node's current text, a new tree is created in a same-named subfolder of the current mind tree's folder (`<tree folder>/<node title>/<node title>.mtn.md`) with a root titled after the node, then linked to that node. The folder and the tree file always share one name; an existing name keeps the ` 2`, ` 3` sequence instead of overwriting. Focus stays on the current view — the node's tail shows a mind-tree badge you can click to open the new tree.
+- Node context menu → **Link web page**: enter the address (only `http` / `https`) and a title; the title defaults to the node's current text and falls back to the host name when left empty.
+- Once linked, the node's tail shows a gray **open icon** that follows the resource type: a note icon for notes, a fork icon for other mind trees, a globe for web pages, a picture icon for images, Obsidian's own board icon for Canvases, with dedicated icons for audio/video, archives, code, tables, PDFs, Office files and plain text — unrecognized suffixes fall back to the generic file icon. The icon is derived only from what the node already stores, never from file contents, and it does not change while a linked file is temporarily missing.
+- If the resource can no longer be opened (an unusable URL, or a linked file the vault can no longer resolve), that icon turns into a **red broken-link** mark whose accessible name reads “the linked resource is no longer available”; clicking it only reports the problem and opens nothing. Once the resource is back (for example the file is restored to the vault) the original icon returns.
+- **File collection**: the *File collection* option in the view's top-left menu decides what happens to unlinked files sitting next to a mind tree — *off / ask every time / add to end of first level / add to Collection*. The scan button in the bottom-left status bar re-scans the current folder for new files at any time.
+- **Theme preview**: open *Theme* in the view's top-left menu and hover an option — a small preview panel appears next to it and renders that theme's colors and connections on a sample tree in real time. Moving to another option switches instantly; moving away hides it.
+- You can also **drag files** in from the vault or the system, including images from the clipboard.
 
-关联之后，节点标题与文件名默认双向同步；不需要同步时，在右键菜单第一项取消**名称关联**即可。解除关联（而不是取消名称同步）后，创建 / 关联入口才会重新出现。
+Once linked, node titles and file names stay in sync both ways. If you don't want that, turn off **name sync** in the first item of the context menu. Only after fully removing the link (not just name sync) do the create/link entries reappear.
 
-### 4. 导入与导出
+### 4. Import and export
 
-未选中节点时，工具栏的**节点标记、复制**按钮会禁用；选中节点后恢复可用。**导出**不要求先选中节点：没有选择时，PNG、Markdown 与 Canvas 三种导出都从根节点导出整棵树。
+The toolbar's **Node markers and Copy** buttons are disabled when no node is selected and become available as soon as you select a node. **Export does not require a selection**: with nothing selected, PNG, Markdown and Canvas all export the whole tree from the root.
 
-- **节点标记**：工具栏或节点右键菜单打开同一个标记面板，内置「进度 / 优先级 / 高亮」三组（每组最多选一个值，类别删除按钮只清除自己）。面板还会显示你在「设置 → Mind Tree Nature → 管理标记」里添加的自定义 **Emoji** 和**文字标记**两组；点击未选中的项即选中并替换该组原值，再点一次即取消。节点尾部按「自定义 Emoji → 文字标记 / 文件徽标」的顺序显示，文字标记的样式与文件类型标签一致。
-- **节点编号**（节点右键菜单「标记」下方）：展开「节点编号」后可给子节点自动编号。四条编号命令是「范围（一层 / 所有子节点）× 起点（从第一层开始 / 从上层继续）」的组合，每条命令再展开六种编号形式：`1.; 1.1; 1.1.1…`、`一、;（一）;（1）;1;1.1;1.1.1`、`i.; ii.; iii.…`、`I.; II.; III.…`、`A.; B.; C.…`、`a.; b.; c.…`。编号是渲染时按当前子节点顺序派生的前缀，**不写进标题**：新增、删除或拖拽子节点后自动重排，画布、PNG/SVG/Canvas 导出与 Markdown 大纲显示同一份编号；「从上层继续」接续祖先的编号路径（父级为 `3.` 时子级为 `3.1`），祖先未编号时等同于从第一层开始；前两种形式是层级式，后四种在每个层级按兄弟顺序重新计数。「移除一层子节点编号」「移除所有子节点编号」只删除编号配置，不改动标题文本。没有子节点的节点保留菜单但编号命令置灰；宿主不支持嵌套菜单时全部命令按「动作 · 形式」平铺显示。编号是普通可撤销命令，随保存写入 `.mtn.md` 的压缩数据，不改变 YAML。
-- **关联节点**（节点右键菜单「标记」下方）：把节点**单向**关联到同一棵树里的另一个节点。创建方式是「复制目标的引用，再粘到想放的位置」——在目标节点上打开「复制为… → 复制分支引用」，选中要放关联节点的位置后按 `Ctrl/Cmd + V`，粘贴位置就会插入一个以目标节点标题命名、带可点击链接标志的新节点；点击标志即展开目标所在的折叠分支、选中并把画布居中到目标节点。关联不复制、不移动、不同步任何节点：粘贴出来的只是指向目标的指针，目标的子节点不会跟过来。工具栏不再有关联按钮，也没有节点选择窗口。**节点关联与文件资源互斥**：粘贴出的新节点没有资源，天然合法；已被节点关联的节点也不再显示打开按钮、不再提供「添加笔记 / 关联已有文件」等入口——链接标志就占用节点尾部唯一的关联位置。关联只存在于同一棵树内：粘到别的思维树（或树身份不同）只会提示，不插入节点。已参与关联的节点，右键菜单里出现**取消关联节点**，点击解除它参与的全部关联，子节点依旧不被改动。参与关联的节点会在大纲行尾带上块 id，并在大纲末尾的链接域里以 `源id->目标id` 单向标注。
-- 工具栏**导入文本**：粘贴列表 / 缩进文本还原层级，也可切换到兼容嵌套列表的「多级标题」规则；统一识别 Wiki 链接、Markdown 笔记 / 附件链接和 HTTP/HTTPS URL，每行单链接保留别名，多个链接按顺序拆为独立节点。
-- **复制**（工具栏按钮或节点右键菜单）：`复制分支` 直接复制整个分支（粘贴回导图可高保真还原，纯文本则是 Markdown 无序列表）；`复制为…` 展开后有三个选项——**复制分支引用**、**复制为大纲**、**复制为 mermaid 代码**。节点右键菜单里的「复制为…」和工具栏的复制下拉菜单是同一份菜单。
-- **导出**（工具栏按钮或节点右键菜单的「导出」展开子菜单）：`导出 PNG` 把分支存成 PNG 图片，`导出 Markdown` 把分支存成 Markdown 无序列表文件，`导出为 Canvas` 在源 `.mtn.md` 同目录写一个 `<标题>.canvas`（重名时依次用 `-2` / `-3`，成功提示实际路径）。三种导出的文件名默认都取节点标题；没有选中节点时统一从根节点导出整棵树，所以工具栏「导出」按钮始终可用。
-- **复制为 mermaid 代码**：复制一个 ` ```mermaid ` 代码块，内容是 `mindmap` 缩进大纲（层级与分支结构一一对应，节点文本为标题纯文本）。粘贴到任意 Markdown 笔记即可直接渲染成思维导图；Mermaid 没有对应表达的资源链接、节点标记与节点 id 不会导出。子菜单在宿主不支持嵌套菜单时会平铺展开，命令仍然全部可用。
-- **复制分支引用**（节点右键菜单「复制为…」第一项）：复制一段 `mind-tree-ref` 代码块，粘贴到任意 Markdown 笔记（阅读模式或实时预览）就会嵌入该节点及其全部后代的**只读**思维树视图——分支范围、字号层级和分支配色都与它在原树中的样子一致。视图里可以平移、缩放和临时折叠（折叠只影响这次显示，不会写回文件）；有关联资源的节点仍可用尾部的灰色打开按钮打开对应笔记，右上角悬浮按钮（鼠标悬浮或键盘聚焦时出现，触摸设备常驻可见）打开原始的思维树视图。除此之外视图不接受任何编辑操作，也不会出现框选、右键菜单或导出入口。把同一段引用粘回**它所属的那棵思维树**时，会在粘贴位置插入一个指向该节点的关联节点（见上面的「关联节点」）。
+- **Node markers**: the toolbar button and the node's context menu open the same marker panel with the built-in Progress / Priority / Highlight groups (one value per group; each group's delete button clears only itself). The panel also shows the custom **Emoji** and **Text tags** groups you add under **Settings → Mind Tree Nature → Manage markers**: click an unselected item to select it and replace that group's value, and click it again to clear the group. Nodes show trailing items in the order custom emoji → text tags / file badges, and text tags use the same label style as file-type badges.
+- **Node numbering** (directly under Markers in the node context menu): expand **Node numbering** to number a node's children automatically. The four commands combine scope (one level / all children) with a start (restart at 1 / continue from the parent), and each command opens six styles: `1.; 1.1; 1.1.1…`, `一、;（一）;（1）;1;1.1;1.1.1`, `i.; ii.; iii.…`, `I.; II.; III.…`, `A.; B.; C.…`, `a.; b.; c.…`. Numbers are a prefix derived from the current child order at render time and are **never written into the title**, so adding, deleting or dragging children renumbers them; the canvas, PNG/SVG/Canvas exports and the Markdown outline show the same numbers. **Continue from the parent** appends to the ancestor path (`3.` -> `3.1`) and behaves like restart when no ancestor is numbered; the first two styles are hierarchical while the last four restart the sibling sequence at every level. **Remove direct-child numbering** / **Remove all child numbering** only delete the configuration and never touch titles. A childless node keeps the menu but greys out the numbering rows; when the app cannot render nested menus every command is flattened as "action · style". Numbering is an ordinary undoable command and is saved into the `.mtn.md` compressed data, not the YAML.
+- **Node links** (directly under Markers in the node context menu): point a node at another node in the same tree as a **one-way** reference. Links are created by copying and pasting: choose **Copy as… → Copy branch reference** on the target node, select where the link node should go, and press `Ctrl/Cmd + V` — the paste position receives a new node titled after the target and carrying a clickable link mark. Clicking that mark expands any collapsed ancestors, selects the target and centers it. A link never copies, moves or syncs anything: the pasted node is only a pointer, and the target's children stay where they are. The toolbar no longer has a link button and there is no node picker. **A node link and a file resource are mutually exclusive**: the pasted node has no resource, so it is always eligible; a node-linked node no longer shows the open button or offers Add note / Link existing file — the link mark owns the single trailing association slot. A link only exists inside one tree: pasting a reference into another tree (or into a tree with a different identity) only shows a notice and inserts nothing. For a node that takes part in a link, the context menu shows **Unlink node**, which removes every link that node belongs to without touching children. Linked nodes carry a block id at the end of their outline line, and the outline lists each one-way relation as `sourceId->targetId`.
+- **Import text** in the toolbar: paste list/indented text to rebuild hierarchy, or switch to the *multi-level headings* rule for nested lists. Both recognize Wiki links, Markdown note/attachment links, and HTTP/HTTPS URLs — a single link per line keeps its alias, and multiple links become separate sibling nodes in order.
+- **Export** in the toolbar or in the node context menu (an *Export* fly-out with **Export PNG**, **Export Markdown** and **Export as Canvas**): write the selected branch to a PNG image, a Markdown unordered-list file, or an Obsidian `<title>.canvas` file next to the source `.mtn.md` (name collisions use `-2` / `-3` and the notice reports the real path). File names default to the node title; with no node selected, all three export the whole tree from the root, so the toolbar's Export button is always available. Both surfaces show the same three commands.
+- **Copy as Mermaid code** (inside the *Copy as…* fly-out, next to **Copy branch reference** and **Copy as outline**): copies a ` ```mermaid ` code block whose body is a `mindmap` outline — one row per node, indentation for depth, node text taken from the plain title. Paste it into any Markdown note to render the branch as a diagram. Resource links, node markers and node ids have no Mermaid equivalent and are left out. When the app cannot render nested menus, the same commands appear as flat rows instead.
+- **Copy branch reference** (first row of *Copy as…*, which is the same menu in the node context menu and in the toolbar's copy dropdown): copies a `mind-tree-ref` code block. Paste it into any Markdown note (reading view or live preview) and it embeds a **read-only** mind-tree view of that node and all of its descendants — same branch scope, depth-based text sizes and branch colors it has in the original tree. Inside the view you can pan, zoom and fold temporarily (folding only affects this display and is never written back); nodes with a linked resource keep the gray open button in their tail to open the note, and the floating button in the top-right corner (shown on mouse hover or keyboard focus, always visible on touch devices) opens the original mind tree view. Nothing else is interactive: no selection, context menu or export entries appear. Paste the same reference back into the mind tree it came from and you get a linked node pointing at that branch instead (see **Node links** above).
 
-引用绑定「思维树身份 + 节点 id」而不是路径：在树里移动节点、把 `.mtn.md` 改名或移动到别的文件夹都不会让引用失效。第一次复制引用时，如果这棵树还没有身份，插件会自动写入一次 `documentId`（与「首次被其他思维树关联」同一机制）。如果引用的节点被删除或被剪切到另一棵思维树，或者树文件不存在、身份重复、数据损坏，笔记里的视图会改为显示对应提示文字并停止渲染；原树文件仍在时提示旁保留打开按钮。把引用粘贴回它所属的思维树会插入一个关联节点；粘贴到其他思维树只会提示。
+A reference is bound to a *tree identity plus node id*, not to a path: moving nodes inside the tree, or renaming/moving the `.mtn.md` file, never invalidates it. The first time you copy a reference from a tree that has no identity yet, the plugin writes one `documentId` (the same mechanism used when a tree is first linked by another tree). If the referenced node is deleted or cut into another mind tree, or the tree file is missing, duplicated in identity or damaged, the note replaces the view with an explanatory message and stops rendering; while the original tree file still exists, the open button stays available next to that message. Pasting a reference back into its own mind tree inserts a linked node; pasting it into another tree only shows a notice.
 
-笔记里的引用还会反过来显示在画布上：当普通 Markdown 笔记的 `mind-tree-ref` 代码块指向本树节点时，节点下方会出现灰色**引用圆点**（最多 5 个，多出的显示 `+N`）；鼠标悬停节点或用键盘聚焦，圆点在节点下方左对齐展开为胶囊按钮，列出引用它的笔记路径，点击即打开笔记并把光标定位到引用所在行，触摸设备点一下圆点也能展开。圆点只是提示层，不占布局、不会改变节点尺寸或连线，标题编辑和拖拽时隐藏；它只在可编辑的导图里显示，不会写回笔记，也不发起网络请求。
+References also show up in reverse on the canvas: when a `mind-tree-ref` block in an ordinary Markdown note points at a node of this tree, the node shows gray **reference dots** underneath (up to 5, with `+N` for the rest). Hover the node or focus it with the keyboard and the dots expand, left-aligned under the node, into pill buttons listing the paths of the notes that reference it; click a pill to open that note with the cursor on the reference line, or tap the dots on a touch device. The dots are an overlay only: they take no layout space, never change node size or connections, and are hidden while editing a title or dragging. They appear only in the editable map (not in read-only previews), are never written back to the note, and make no network requests.
 
-### 5. 管理自定义标记
+### 5. Manage custom markers
 
-「设置 → Mind Tree Nature → 管理标记」只管理你自己添加的标记，不影响内置的进度 / 优先级 / 高亮三组：
+**Settings → Mind Tree Nature → Manage markers** only manages the markers you add yourself; the built-in Progress / Priority / Highlight groups are product rules and are not affected:
 
-- **Emoji**：已添加的 Emoji 以正方形图标按网格排列。下方是一个**搜索框 + Emoji 列表**：搜索框左侧是放大镜图标，列表可上下滚动；不输入时列出**全部**内置 Emoji（约 1300 个，不做截断，滚动即可找到任何一个），输入时实时筛选（支持英文名称和中英文关键词，如 `smile`、`中国`、`flag china`，也可以直接粘贴一个 Emoji 找它本身）。点击列表中的 Emoji 即可添加，已添加的会置灰，因此**每一项必然是单个 Emoji**（👨‍👩‍👧‍👦 这类组合、肤色、旗帜、键帽都算一个），不存在输入文字的路径——文字请添加到文字标记。鼠标悬浮（或键盘聚焦）已添加的图标时右上角出现小删除按钮，点击即删除；按住图标拖动即可调整顺序，落点位置及之后的图标整体往后推。没有添加时网格不占用界面空间，最多 64 个。全部 Emoji 都内置在插件里，检索不需要联网。
-- **文字标记**：管理方式与 Emoji 完全相同，只是显示为「绘图」「思维树」那样的文字标签，最多 64 个，每个不超过 24 个字符。文字标记会以同样的标签样式显示在节点标题后方。
-- 键盘可用 `Alt + ←/→` 把焦点所在的项左移或右移一位。删除某个标记后，已使用它的节点会立即停止显示该标记，但节点里的引用会保留——重新添加同名标记即可恢复。
-- 这些设置只影响显示，立即刷新已打开的导图，不会修改任何 `.mtn.md` 文件，也不会产生撤销记录。
-- 与内置标记一样，节点实际选中的自定义标记会作为可读后缀同步到 Markdown 大纲，例如 `- 节点标题 〔emoji:🔥〕 〔tag:绘图〕`，因此大纲始终能说明节点带了哪些标记。
+- **Emoji**: added emoji are laid out as a grid of square icons. Below them is a **search box plus an emoji list**: the search field has a magnifier icon on its left, and the list scrolls vertically; with an empty box it lists the **whole** built-in catalogue (about 1300 emoji, nothing truncated — scroll to reach any of them), and it filters live as you type (by English name or by Chinese/English keywords such as `smile`, `中国`, `flag china` — you can also paste an emoji to find that emoji). Click an entry to add it; already-added entries are dimmed. Every entry is therefore **a single emoji** (a combined sequence such as 👨‍👩‍👧‍👦, a skin tone, a flag or a keycap all count as one), and there is no way to type arbitrary text here — use text tags for words. Hover an added icon (or focus it with the keyboard) to reveal a small delete button in its top-right corner, and drag an icon to reorder it — the drop position and everything after it shift back. With no emoji added, the grid takes no UI space. Up to 64 emoji, all bundled offline so search never needs the network.
+- **Text tags**: managed exactly like emoji, but displayed as word labels such as “Drawing” or “Mind tree”. Up to 64 tags, 24 characters each. Text tags appear after the node title with that same label style.
+- With the keyboard, `Alt + ←/→` moves the focused item one place left or right. Deleting a marker stops it from being displayed immediately, while nodes keep the reference — add the same marker again to restore it.
+- These settings only affect display: open mind trees refresh at once, no `.mtn.md` file is modified, and no undo entry is created.
+- Like the built-in markers, the custom markers a node actually uses are mirrored into the Markdown outline as a readable suffix, for example `- Node title 〔emoji:🔥〕 〔tag:Drawing〕`, so the outline always states which markers a node carries.
 
-### 6. 让 AI 通过 MCP 读写思维树
+### 6. Let AI read and write mind trees over MCP
 
-插件在桌面端提供**一个本机 MCP 服务器**，名称为 `mind-tree-nature`，Claude Desktop、Cursor 等 MCP 客户端可以按节点 id 直接读写你的思维树。
+On desktop the plugin exposes **one local MCP server**, named `mind-tree-nature`, so MCP clients such as Claude Desktop and Cursor can read and write your mind trees by node id.
 
-**为什么只有一个服务器**：插件不按工具拦截任何调用，是否审批、怎么审批都由客户端决定；而 MCP 客户端把「工具是否需要你确认」的审批策略挂在**服务器**上，不是单个工具上。所以读与写放在同一个服务器里时，客户端也只能给它们设**同一条**策略——要么整条服务器免审批（写操作也会直接执行），要么每次调用都要确认。插件不再提供「读取免审批、写入需确认」的拆分。
+**Why one server**: the plugin does not intercept any tool call — whether to approve, and how, is decided in your client. An MCP client attaches its "does this tool need my approval?" policy to a *server*, not to an individual tool. With reading and editing on the same server, **the client can only apply one policy to both** — either the whole server runs unattended (so writes execute too) or every call needs confirmation. The split that let reading run unattended while writes required confirmation is gone.
 
-**插件内的改动审批**：除新建思维树外，MCP 的改动工具不会直接改写 `.mtn.md`，而是先把结果暂存到库根 `.mind-tree-nature-data/pending/`。打开这棵树时，画布会像 git diff 一样显示：新增节点为绿色，删除为红色，修改则同时显示红色旧版与绿色新版（中间节点会出现两棵子树）。悬浮待审批节点，右侧出现绿勾/红叉决定这一项；右键可「完全接受 / 完全拒绝这颗子树」；底部居中是「全部接受 / 全部拒绝」，右下角的 `x/n` 与左右箭头可在未处理项之间跳转。全部处理完后，结果作为一次可撤销操作写盘。MCP 的读取与后续调用始终看到「全部接受」后的树，审批状态不会污染 AI 的下一步；`create_tree` 仍然直接创建新文件。
+**Changes are reviewed inside the plugin**: apart from creating a new tree, MCP edit tools never rewrite `.mtn.md` directly. They stage the result in `.mind-tree-nature-data/pending/` at the vault root. Opening that tree shows a git-style diff: additions are green, deletions are red, and a modification shows the old red version next to the new green version (an intermediate node therefore appears as two subtrees). Hover a pending node for the green check / red cross that decide that change; right-click offers "accept/reject this whole subtree"; the bottom centre has **Accept all** / **Reject all**, and the `x/n` cursor with left/right arrows at the bottom right walks the unhandled changes. Once everything is decided the result is written as one undoable step. MCP reads and later calls always see the tree as if every change were accepted, so review state never leaks into the model's next step; `create_tree` still creates the new file immediately.
 
-1. 打开「设置 → Mind Tree Nature → **AI**」（桌面端与移动端都能打开；MCP 分区在移动端不可用）。
-2. 打开**开启 MCP 服务**（默认关闭）。服务器只监听本机 `127.0.0.1`；端口被占用时会自动尝试附近的端口，状态行显示实际生效的地址。
-3. 点击**复制配置 JSON**，把它粘贴进客户端的 MCP 配置文件（Claude Desktop 的 `claude_desktop_config.json`，或 Cursor 的 `mcp.json`）。配置里已经包含服务器地址和访问令牌（条目名为 `mind-tree-nature`），不需要手工补字段。
-4. 在客户端里给这条服务器设置审批策略。它是唯一的一条，读与写共用——不存在「只确认写入」的选项。
+1. Open **Settings → Mind Tree Nature → AI** (this page opens on desktop and mobile; the MCP section itself is unavailable on mobile).
+2. Turn on the **Enable MCP server** master switch (off by default). The server listens on this computer only (`127.0.0.1`); if its port is busy it tries nearby ports and the status line shows the address actually in use.
+3. Click **Copy configuration JSON** and paste it into your client's MCP configuration file (Claude Desktop's `claude_desktop_config.json`, or Cursor's `mcp.json`). The snippet already contains the server address and access token under the entry name `mind-tree-nature` — no fields to fill in by hand.
+4. Give that single entry its approval policy in your client. It is the only entry, and reading and writing share it — there is no "confirm writes only" option.
 
 | | `mind-tree-nature` |
 | --- | --- |
-| 默认端口 | `27321` |
-| 默认状态 | **关闭**，在设置页打开总开关后才启动 |
-| 包含的工具 | 全部 18 个：9 个只读工具 + 9 个会改动的工具。只读侧列出思维树、读取整棵树（可切换扁平/嵌套形态并按节点数分页）、按标题查找节点、读取节点及其父节点/子节点（可选递归整棵子树）/标题路径/关联文件与节点关联、读取节点数/文件数/深度；改动侧移动节点、新增子节点、重命名、删除单个节点（子节点上提）、关联或取消关联文件、建立或取消同文档内的节点关联、**新建整棵思维树** |
-| 能否改动文件 | 能；只读与修改都在同一条服务器上 |
+| Default port | `27321` |
+| Default state | **Off**; starts only after you turn on the master switch in settings |
+| Tools | All 18: 9 read-only tools plus 9 tools that change something. The read side lists mind trees, reads a whole tree (nested or flat, paged by node count), finds nodes by title, and reads a node with its parent, children (optionally the whole subtree), title path, linked files and node reference, plus node/file/depth counts; the edit side moves a node, adds a child node, renames a node, deletes a single node (children move up), links or unlinks a file, creates or removes a same-document node reference, and **creates a whole new mind tree** |
+| Can it change a file? | Yes; reading and editing live on the same server |
 
-几条刻意设定的规则：
+A few deliberate rules:
 
-- 每次修改都和你在界面上操作一样，是**一步可撤销**的普通编辑，并会立刻保存到文件。
-- **读与写共用同一条客户端审批策略**：这是把两个服务器合并后的直接代价，也是本轮明确要求的取舍；插件不会在服务端按工具再做一次区分。
-- 升级到本版本后，**设置页只剩一个服务器**，再次复制配置时只会得到一条 `mind-tree-nature` 记录。升级会沿用旧**只读服务器**记录里的端口与访问令牌，因此旧客户端配置里的地址和令牌仍然可用——但它从此也会带有写工具的权限。
-- **取消关联只是删掉节点上的引用，绝不会删除你的文件**；关联也只接受仓库里已经存在的文件，不会新建、导入或移动文件（还没有资源身份的非 Markdown 文件，会像你在界面上关联一样在同一个文件夹里补上身份后缀）。
-- MCP 不能删除整枝，也不能删除文件。
-- 文档存在未决的外部改动、或文件在操作期间被别的程序改写时，写入会被拒绝并说明原因，**此时任何文件都不会被覆盖**。
-- 通过 MCP 新建思维树不会抢走你当前打开的视图。
-- 移动端可以打开 AI 页，但 MCP 分区会显示一行红字说明「MCP 服务仅在桌面端可用」，不会启动服务；即使把桌面端已开启 MCP 的配置同步到手机，手机依然不会启动。
+- Every edit is an ordinary **single-step undoable** change, exactly as if you had made it in the UI, and it is saved to the file right away.
+- **Reading and writing share one client approval policy**: that is the direct consequence of merging the two servers, and the trade-off this round asks for. The plugin does not add a second, per-tool distinction on the server side.
+- After upgrading, the settings page has **a single server**, and copying the configuration again yields one `mind-tree-nature` entry. The upgrade keeps the port and access token from the old **read-only server** record, so an existing client configuration with that address and token still works — but it now carries the write tools as well.
+- **Unlinking only removes the reference on the node — it never deletes your file.** Linking only accepts files that already exist in the vault, and MCP never creates, imports or moves a file (a non-Markdown file that has no resource identity yet gains its identity suffix in the same folder, exactly as when you link it in the UI).
+- MCP cannot delete a whole branch and cannot delete a file.
+- If a tree has unresolved external changes, or the file is changed by another program while an operation runs, the write is refused with a reason and **nothing is overwritten**.
+- Creating a mind tree through MCP never steals the view you are currently looking at.
+- Mobile can open the AI page, but the MCP section shows a red notice that the server is desktop-only and never starts; even if you sync a desktop configuration with MCP enabled to your phone, the phone still will not start it.
 
-访问令牌保存在插件的 `data.json` 中并随插件数据同步，因此各设备使用**同一个固定字符串**，同步后不会因为换设备而失效；端口实际生效值仍由各设备本地记录决定。它等价于密码：任何能读到它的人都能读写你的思维树，请像对待密码一样对待复制出去的内容。
+The access token lives in the plugin's `data.json` and syncs with the rest of the plugin data, so every device uses the **same fixed string** and a synced configuration does not stop working on another device; the bound port is still recorded per device. Treat it like a password: anyone who can read it can both read and write your mind trees.
 
-### 7. 配置外部模型提供商
+### 7. Configure external model providers
 
-「设置 → Mind Tree Nature → AI」在「MCP 服务」之后新增**模型提供商**分区，用来保存外部模型服务的接入信息。AI 页在桌面端与移动端都会出现：MCP 分区在移动端不可用并以红字说明；模型提供商分区在移动端可正常编辑，OAuth 登录按钮禁用但可粘贴手动令牌。**当前版本还没有聊天或推理入口**：这些设置是后续能力的配置层，插件不会主动调用模型，也不会在后台拉取模型或发送笔记内容。
+After the MCP server section, **Settings → Mind Tree Nature → AI** adds a **Model providers** section that stores how to reach external model services. The AI page opens on desktop and mobile: the MCP section is unavailable on mobile and says so in red, while model providers remain editable; OAuth sign-in buttons are disabled on mobile but pasting a manual token still works. **This version has no chat or inference surface yet**: these settings are the configuration layer for later work, and the plugin never calls a model, fetches a model list or sends note content on its own.
 
-- **添加供应商**：点击「添加提供商」打开选择器，按「全部 / 主流 / 国内 / 网关 / 云服务 / 本地」筛选或搜索。内置 OpenAI、ChatGPT OAuth、Anthropic、Claude OAuth、Gemini、Gemini OAuth、GitHub Copilot、OpenRouter、Sidrune AI、xAI、Mistral、Perplexity、Groq、Cerebras、SambaNova、Together AI、Morph、DeepSeek、Moonshot、Zhipu、Doubao、SiliconFlow、StepFun、MiniMax、Hunyuan、Xiaomi MiMo、Azure OpenAI、Amazon Bedrock、Ollama、LM Studio，以及可配置任意 OpenAI 兼容端点的「自定义提供商」。选定预设后填表，Base URL 留空即使用该预设的默认地址。
-- **供应商卡片**：每张卡片显示预设名、ID、API 类型、实际生效的 Base URL（默认地址会标注）与连接状态；点开后在卡片内编辑或删除。删除需要在**同一张卡片里再点一次**确认（约 5 秒内有效，超时恢复），并会同时移除该供应商下的聊天/嵌入模型与设备上的 OAuth 凭据。
-- **表单**：ID（唯一；字母或数字开头，可含点、横线、下划线）、预设、API 类型、API Key、Base URL 与请求地址预览；按预设显示请求方式（浏览器请求 / Obsidian 请求 / 桌面端直连）、响应流式模式、提示缓存、跳过 Stainless SDK、Google OAuth 客户端 ID 与密钥（Gemini OAuth 必填；使用你在 Google Cloud 自建的自有 OAuth 客户端，插件不内置任何客户端凭据）、Google Cloud 项目、部署名称、API 版本、AWS 区域与自定义请求头。Azure OpenAI 必填 Base URL、部署名称与 API 版本；Amazon Bedrock 必填 AWS 区域；自定义提供商必填 Base URL；Gemini OAuth 必须填写 Google OAuth 客户端 ID 与密钥，缺失时表单校验失败。必填项、格式、重复 ID 与数字范围都在表单内就地提示，校验不通过不会保存。
-- **模型**：展开的卡片下有「聊天模型」和「嵌入模型」两张表。聊天模型可设模型 ID、显示名、启用、reasoning 类型、temperature、topP、上下文/输出 token、输入模态（文本 / 图片 / PDF）、内置工具族和自定义参数；嵌入模型设模型 ID、显示名与维度。不支持嵌入的预设会直接说明原因；编辑供应商 ID 时，其下模型会一起改挂到新 ID。
-- **拉取模型目录**：聊天模型区有「拉取模型目录」按钮，点击后才向该供应商查询模型列表（OpenAI 兼容 / Responses 走 `/models`，Anthropic 走 `/v1/models`，Gemini 走 `/v1beta/models`；ChatGPT / Gemini / GitHub Copilot 的 OAuth 会话使用登录令牌，Claude 使用内置回退列表，读取失败时同样回退；Azure OpenAI 与 Amazon Bedrock 不支持）。弹窗打开即拉取，支持搜索、全选与批量添加；已配置的同供应商同模型标为「已存在」并跳过，配置 ID 冲突时自动追加 `-2` / `-3`；远程目录不可用时显示内置回退列表并明确提示，批量添加失败逐条列出、成功项照常保存。
-- **测试连通性**：每个模型行有一个「测试」按钮，只有点击后才会发**一次**最小模型请求，并显示结果（通过 + 延迟，或失败原因）。Azure OpenAI 与 Amazon Bedrock 会明确提示“不支持”，不会伪装成 401 之类的失败。打开 AI 设置页、保存配置与插件启动都不会主动拉取模型或发送笔记内容；已连接 OAuth 的令牌在读取连接状态时可能自动续期一次（属于登录会话维护，不含笔记内容，也不调用模型）；连通性测试与 OAuth 登录只在用户点击时发生。
-- **OAuth 登录**：ChatGPT（设备码）、Gemini（浏览器 PKCE）、GitHub Copilot（设备码）与 Claude（手动粘贴访问令牌）在供应商卡片内提供登录面板，显示未连接、等待授权（含设备码与验证页入口）、已连接（含账号）或出错，并可取消与断开。OAuth 浏览器跳转与本地回调只在桌面端提供；移动端可打开 AI 页与编辑供应商/模型，但 OAuth「连接 / 取消 / 断开」按钮禁用并提示改用下方手动令牌，手动令牌输入保持可用。Gemini 使用你在供应商表单填写的 Google OAuth 客户端 ID/密钥，插件与发布包不内置客户端凭据；未配置时点击连接不打开浏览器，只提示先补全。API Key 与模型配置保存在插件的 `data.json`；OAuth 令牌保存在**设备本地存储**（`${manifest.id}:ai-oauth:<providerId>`），不进入 `data.json`，也不会同步到其他设备。API Key 与令牌都等价于密码，界面只显示“已配置 / 未连接”状态，不会回显密钥内容。
+- **Add a provider**: click **Add provider** to open a picker filtered by **All / Main / China / Gateways / Cloud / Local** or by search. Built-in choices include OpenAI, ChatGPT OAuth, Anthropic, Claude OAuth, Gemini, Gemini OAuth, GitHub Copilot, OpenRouter, Sidrune AI, xAI, Mistral, Perplexity, Groq, Cerebras, SambaNova, Together AI, Morph, DeepSeek, Moonshot, Zhipu, Doubao, SiliconFlow, StepFun, MiniMax, Hunyuan, Xiaomi MiMo, Azure OpenAI, Amazon Bedrock, Ollama, LM Studio, plus a **custom provider** for any OpenAI-compatible endpoint. After choosing a preset, fill in the form; leaving Base URL empty uses the preset's default endpoint.
+- **Provider cards**: each card shows the preset name, ID, API type, the Base URL actually in use (with a default-endpoint hint) and its connection status. Expand a card to edit or delete it. Deleting requires a **second click inside the same card** (valid for about five seconds; otherwise the button resets) and also removes the provider's chat/embedding models and its device-local OAuth credential.
+- **Form**: ID (unique; starts with a letter or digit, may contain dots, dashes and underscores), preset, API type, API key, Base URL and a request-URL preview; preset-specific fields cover request transport (browser / Obsidian / desktop direct), response streaming mode, prompt caching, No stainless headers, Google OAuth client ID and secret (required for Gemini OAuth; use your own Google Cloud OAuth client — the plugin embeds no client credentials), project, deployment, API version, region and custom headers. Azure OpenAI requires a Base URL, deployment name and API version; Amazon Bedrock requires a region; the custom provider requires a Base URL; Gemini OAuth requires a Google OAuth client ID and secret and refuses to save without them. Missing required fields, invalid formats, duplicate IDs and out-of-range numbers are reported inline and the form does not save.
+- **Models**: an expanded card holds **Chat models** and **Embedding models** tables. A chat model stores model ID, display name, enabled flag, reasoning type, temperature, topP, context/output tokens, input modalities (text / images / PDF), built-in tool family and custom parameters; an embedding model stores model ID, display name and dimensions. Presets without embedding support say so instead of offering the table. Changing a provider ID moves its models with it.
+- **Fetch model catalog**: the chat-model area has a **Fetch model catalog** button. Only a click queries the provider's model list (OpenAI-compatible / Responses via `/models`, Anthropic via `/v1/models`, Gemini via `/v1beta/models`; ChatGPT / Gemini / GitHub Copilot OAuth sessions use their login token, Claude uses a built-in fallback list and any failed read falls back as well; Azure OpenAI and Amazon Bedrock are not supported). The dialog fetches on open and supports search, select-all and batch adding. A model already configured under the same provider is marked **Already added** and skipped; config ID collisions get `-2` / `-3` suffixes. When the remote catalog is unavailable, a built-in fallback list is shown with a clear notice; batch failures are listed inline while successful rows are still saved.
+- **Connectivity test**: every model row has a **Test** button. Only a click sends **one** minimal model request, then the row reports success with latency or the failure reason. Azure OpenAI and Amazon Bedrock report "not supported" instead of looking like an authentication failure. Opening the AI page, saving settings and starting the plugin never fetch a model or send note content on their own; a connected OAuth token may renew once when its status is read (login-session maintenance only: no note content and no model call); connectivity tests and OAuth sign-ins happen only when you click.
+- **OAuth sign-in**: provider cards expose a sign-in panel for ChatGPT (device code), Gemini (browser PKCE), GitHub Copilot (device code) and Claude (paste an access token manually). It shows disconnected, waiting for authorization (with the device code and a verification-page link), connected (with the account) or an error, with cancel and disconnect actions. Browser redirects and local callbacks exist on desktop only; mobile can open the AI page and edit providers/models, but the OAuth connect / cancel / disconnect buttons are disabled there with a hint to paste a manual token instead, and the manual token field stays available. Gemini uses the Google OAuth client ID and secret from the provider form; the plugin and its release bundles embed no client credentials, and connecting without them opens no browser and only asks you to fill them in first. API keys and model definitions live in the plugin's `data.json`; OAuth tokens live in **device-local storage** (`${manifest.id}:ai-oauth:<providerId>`), never in `data.json`, and are not synced to other devices. API keys and tokens are passwords: the UI only reports "configured / not connected" and never renders the secret again.
 
-## 文档格式与隐私
+## File format and privacy
 
-- 思维树使用顶层 YAML 属性 `documentId`、`schemaVersion`、`layoutMode`、`recursiveScan`、`collectionMode`、`theme` 和 `nodeShape`，其后是一段 Markdown 大纲。大纲之后存放无损 gzip 压缩的 JSON，并附有一条明确要求 AI 工具忽略它的说明；设置项不会在该载荷中重复保存。新建思维树不写入任何设置属性，缺失的设置在运行时使用「设置 → 思维导图」中的全局默认值，只有在该树左上角设置菜单里主动选择某项后才写入该文件并固定下来。
-- 版本快照保存在库根的点目录 `.mind-tree-nature-data/snapshots/`，不是 `.mtn.md` 的一部分，也不进入 `.obsidian` 或 `data.json`；它不改变文件格式、`schemaVersion` 或任何 YAML。每棵树最多保留 30 份，单份上限 8 MiB；建议在同步工具中排除该目录，避免历史版本随笔记同步。反向引用只读取普通 Markdown 笔记，不写回任何文件，也不发起网络请求。
-- 插件默认不发送遥测，也不上传库内容。网络请求只在你主动操作时发生：本机 MCP 服务默认关闭、只在桌面端、只监听 `127.0.0.1`；点击模型行的「测试」会向该供应商配置的地址发一次最小请求；点击「拉取模型目录」会向该供应商的模型目录端点发一次查询；点击 OAuth 的「连接」会访问对应登录端点。除此之外插件不发起任何网络请求。
-- 模型供应商的 **API Key 与模型清单**保存在插件的 `data.json`（明文，随插件数据一起同步）；**OAuth 令牌**保存在设备本地存储，不进入 `data.json`。请把 `data.json` 与其中的 Key 当作敏感文件，不要提交到公开仓库或分享给他人。
-- 网页链接只做存储，绝不在后台抓取。
-- 所有界面文案由 i18n 提供简体中文与英语两套资源，并跟随 Obsidian 界面语言。
+- Mind trees use top-level YAML `documentId`, `schemaVersion`, `layoutMode`, `recursiveScan`, `collectionMode`, `theme`, and `nodeShape` properties followed by a Markdown outline. Lossless gzip-compressed JSON is stored after the outline and an explicit instruction telling AI tools to ignore it; settings are not duplicated in that payload. A new mind tree writes no setting property: absent settings use the global defaults from Settings → Mind map at runtime, and a property is written into that file only after you choose it in the tree's own settings menu.
+- Version history lives in the vault-root dot folder `.mind-tree-nature-data/snapshots/`: it is not part of `.mtn.md`, never enters `.obsidian` or `data.json`, and changes no file format, `schemaVersion` or YAML. Each tree keeps up to 30 versions and one version is capped at 8 MiB; we recommend excluding that folder in your sync tool so history does not travel with your notes. Reverse references only read ordinary Markdown notes, are never written back to any file, and make no network requests.
+- The plugin sends no telemetry and uploads no vault content. Network requests happen only on your explicit action: the local MCP server is off by default, desktop-only and bound to `127.0.0.1`; clicking **Test** on a model sends one minimal request to that provider's configured endpoint; clicking **Fetch model catalog** queries that provider's model-list endpoint once; clicking OAuth **Connect** contacts the matching sign-in endpoint. Beyond that, the plugin makes no network requests.
+- Model-provider **API keys and model definitions** are stored in the plugin's `data.json` (in plain text, alongside the rest of the plugin data); **OAuth tokens** live in device-local storage and never enter `data.json`. Treat `data.json` and any key inside it as sensitive: do not commit it to a public repository or share it with others.
+- Web links are stored but never fetched in the background.
+- All UI text ships as Simplified Chinese and English i18n resources and follows your Obsidian language.
 
-产品与技术基线见[文档索引](docs/index.md)。
+### Network use
 
-## 开发
+The plugin has no telemetry and never uploads notes. It contacts the network only when you explicitly trigger one of these actions:
+
+| Action | Destination | Why |
+| --- | --- | --- |
+| **Test** on a model row | The provider's configured Base URL | One minimal request to check connectivity |
+| **Fetch model catalog** | The provider's model-list endpoint | List the models you can add |
+| **Connect** for an OAuth provider | That provider's sign-in/token endpoints: OpenAI (ChatGPT), GitHub (Copilot), Google (Gemini) | Complete sign-in; tokens stay in device-local storage |
+| Enable the local MCP server | None — inbound only on `127.0.0.1` | Lets local MCP clients read and edit trees |
+
+Nothing is sent automatically on startup, on opening settings, or when saving a tree. The plugin has no self-updater; updates come from Obsidian's Community plugins, BRAT, or manual replacement.
+
+See [the documentation index](docs/index.md) for the product and technical baseline.
+
+## Development
 
 ```bash
 npm install
-npm run check   # 类型检查
-npm test        # 单元测试
-npm run build   # 生产构建，产出 main.js
+npm --prefix tools/lint install  # official Obsidian ESLint rules (TypeScript 5.9)
+npm run check   # type check
+npm test        # unit tests
+npm run lint    # official eslint-plugin-obsidianmd checks
+npm run build   # production build, emits main.js
 ```
 
-把 `main.js`、`manifest.json` 和 `styles.css` 复制到 `<vault>/.obsidian/plugins/mind-tree-nature/` 即可测试插件。
+Copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/plugins/mind-tree-nature/` to test the plugin.
 
-## 许可与致谢
+## License and credits
 
-本项目以 [MIT 许可](LICENSE)发布，Copyright (c) 2026 Dayiy。
+Released under the [MIT License](LICENSE), Copyright (c) 2026 Dayiy.
 
-主题配色以及部分布局与连线行为改编自 MIT 许可的 [Light Mindmap](https://github.com/ninglg/light-mindmap)。参见[第三方声明](THIRD_PARTY_NOTICES.md)。
+Theme palettes and parts of the layout/connection behavior are adapted from the
+MIT-licensed [Light Mindmap](https://github.com/ninglg/light-mindmap). See
+[third-party notices](THIRD_PARTY_NOTICES.md).
